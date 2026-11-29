@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The owner activates manually with *228; never interrupt them with boot OTASP. -->
+    <bool name="config_disable_ota_activation_on_boot">true</bool>
+</resources>
