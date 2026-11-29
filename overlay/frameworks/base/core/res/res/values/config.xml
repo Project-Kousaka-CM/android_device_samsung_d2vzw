@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device-specific overrides for the d2vzw. -->
+<resources>
+    <!-- Use the static Kousaka wallpaper instead of shared Phase Beam default. -->
+    <string name="default_wallpaper_component" translatable="false">@null</string>
+</resources>
