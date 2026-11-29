@@ -20,6 +20,10 @@ $(call inherit-product-if-exists, vendor/samsung/d2vzw/d2vzw-vendor.mk)
 ## overlays
 DEVICE_PACKAGE_OVERLAYS += device/samsung/d2vzw/overlay
 
+# Project Kousaka changelog shown from About phone.
+PRODUCT_COPY_FILES += \
+    device/samsung/d2vzw/kousaka-changelog.txt:system/etc/CHANGELOG-Kousaka.txt
+
 # Inherit from d2-common
 $(call inherit-product, device/samsung/d2-common/d2-common.mk)
 

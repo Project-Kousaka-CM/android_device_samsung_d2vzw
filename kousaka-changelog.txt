@@ -1,0 +1,28 @@
+PROJECT KOUSAKA — D2VZW
+========================
+CM9 / Android 4.0.4 (IMM76L)
+Build: Tsundere — unofficial, experimental
+
+PROJECT KOUSAKA
+---------------
+* An ICS-native amber and orange take on the original CyanogenMod 9 design.
+* Project Kousaka boot animation and selectable Oreimo wallpapers.
+* Kirino wallpaper selected by default, with launcher wallpaper parallax off.
+* Kousaka build identity and About phone banner.
+* CyanogenMod updater and stats reporting removed from this fork.
+
+GALAXY S III (SCH-I535 / D2VZW)
+-------------------------------
+* CDMA subscription uses the device's NV profile while LTE data remains available.
+* LTE/CDMA network mode and LTE registration polling fixes.
+* Automatic OTASP activation prompt at boot disabled. Dial *228 manually when needed.
+* Create the Dalvik cache directory on clean first boot.
+
+INSTALLER
+---------
+* Recovery package targets d2vzw and includes the normal system and boot images.
+* Existing addon.d add-ons are backed up and restored when present.
+* Bootloader, modem, PIT, and NV provisioning images are not included.
+
+This project is based on CyanogenMod 9. Android and CyanogenMod components
+remain subject to their original licenses and notices.
