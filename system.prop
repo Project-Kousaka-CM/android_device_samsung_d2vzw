@@ -84,6 +84,9 @@ ro.telephony.default_network=4
 keyguard.no_require_sim=true
 DEVICE_PROVISIONED=1
 telephony.lteOnCdmaDevice=1
+# The Verizon SCH-I535 exposes USIM/ISIM apps but stores CDMA subscription
+# identity and PRL in modem NV rather than a CSIM app on the UICC.
+ro.telephony.cdma_subscription=1
 
 
 # System property for SIM
