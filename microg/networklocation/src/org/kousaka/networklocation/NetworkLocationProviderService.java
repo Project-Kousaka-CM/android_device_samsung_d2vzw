@@ -16,9 +16,6 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.SystemClock;
 import android.os.WorkSource;
-import android.telephony.CellLocation;
-import android.telephony.TelephonyManager;
-import android.telephony.cdma.CdmaCellLocation;
 import android.util.Log;
 
 
@@ -60,7 +57,6 @@ public class NetworkLocationProviderService extends android.app.Service {
         private final Context context;
         private final WifiManager wifi;
         private final ConnectivityManager connectivity;
-        private final TelephonyManager telephony;
         private final Handler handler = new Handler();
         private boolean enabled;
         private boolean tracking;
@@ -95,7 +91,6 @@ public class NetworkLocationProviderService extends android.app.Service {
             this.context = context;
             wifi = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
             connectivity = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-            telephony = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
             IntentFilter filter = new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
             context.registerReceiver(scanReceiver, filter);
         }
@@ -168,7 +163,10 @@ public class NetworkLocationProviderService extends android.app.Service {
                 if (results != null) {
                     Set<String> seen = new HashSet<String>();
                     for (ScanResult result : results) {
-                        if (result.BSSID == null || !seen.add(result.BSSID)) continue;
+                        if (result.BSSID == null || result.SSID == null || result.SSID.length() == 0
+                                || result.SSID.endsWith("_nomap")
+                                || !isGloballyAdministeredBssid(result.BSSID)
+                                || !seen.add(result.BSSID)) continue;
                         JSONObject ap = new JSONObject();
                         ap.put("macAddress", result.BSSID);
                         ap.put("signalStrength", result.level);
@@ -179,12 +177,10 @@ public class NetworkLocationProviderService extends android.app.Service {
                 Log.w(TAG, "Unable to read Wi-Fi scan results", e);
                 return;
             }
-            final JSONArray cellTowers = getCdmaCellObservation();
-            if (accessPoints.length() == 0 && cellTowers.length() == 0) return;
-
             synchronized (this) {
                 long now = System.currentTimeMillis();
-                if (!enabled || !tracking || requestInFlight || now - lastRequest < 60000L) return;
+                long requestInterval = accessPoints.length() < 2 ? 900000L : 60000L;
+                if (!enabled || !tracking || requestInFlight || now - lastRequest < requestInterval) return;
                 requestInFlight = true;
                 lastRequest = now;
             }
@@ -193,8 +189,12 @@ public class NetworkLocationProviderService extends android.app.Service {
             try {
                 JSONObject request = new JSONObject();
                 request.put("wifiAccessPoints", accessPoints);
-                request.put("cellTowers", cellTowers);
-                if (cellTowers.length() > 0) request.put("radioType", "cdma");
+                // BeaconDB implements the MLS-compatible GSM/WCDMA/LTE/NR cell
+                // schema, but not CDMA. Supplying a CDMA entry makes the server
+                // reject the entire request, including otherwise valid Wi-Fi APs.
+                // Keep IP fallback enabled so an empty/insufficient Wi-Fi scan can
+                // still yield the service's coarse network-based estimate.
+                request.put("considerIp", true);
                 body = request.toString();
             } catch (Exception e) {
                 synchronized (this) { requestInFlight = false; }
@@ -256,29 +256,14 @@ public class NetworkLocationProviderService extends android.app.Service {
             }, "BeaconDB-location").start();
         }
 
-        private JSONArray getCdmaCellObservation() {
-            JSONArray towers = new JSONArray();
-            if (telephony == null) return towers;
+        private boolean isGloballyAdministeredBssid(String bssid) {
             try {
-                CellLocation current = telephony.getCellLocation();
-                if (!(current instanceof CdmaCellLocation)) return towers;
-                CdmaCellLocation cell = (CdmaCellLocation) current;
-                String operator = telephony.getNetworkOperator();
-                if (operator == null || operator.length() < 3) return towers;
-                int mcc = Integer.parseInt(operator.substring(0, 3));
-                if (cell.getSystemId() < 0 || cell.getNetworkId() < 0 || cell.getBaseStationId() < 0) return towers;
-
-                JSONObject tower = new JSONObject();
-                tower.put("radioType", "cdma");
-                tower.put("mobileCountryCode", mcc);
-                tower.put("mobileNetworkCode", cell.getSystemId());
-                tower.put("locationAreaCode", cell.getNetworkId());
-                tower.put("cellId", cell.getBaseStationId());
-                towers.put(tower);
+                int firstOctet = Integer.parseInt(bssid.substring(0, 2), 16);
+                // Ignore multicast and locally administered/randomized addresses.
+                return (firstOctet & 0x03) == 0;
             } catch (Exception e) {
-                Log.w(TAG, "Unable to read CDMA cell observation", e);
+                return false;
             }
-            return towers;
         }
 
         private void installTlsProvider() {

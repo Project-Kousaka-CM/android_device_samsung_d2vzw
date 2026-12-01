@@ -16,14 +16,23 @@ endpoint. This provider instead calls BeaconDB's compatible API at
 
 This companion system app implements the CM9 provider interface using the
 framework's `com.android.location.provider` library. It scans nearby Wi-Fi
-access points and queries the current BeaconDB Ichnaea endpoint at
-`https://api.beacondb.net/v1/geolocate`. The radio identifiers and signal
-strengths from those scan results are sent to BeaconDB to obtain a coarse
-location. On d2vzw it also submits the legacy CDMA system/network/base-station
-identifiers when Android exposes them. GSM/LTE cell-info APIs were added after
-ICS, so this provider does not attempt to use those newer interfaces.
+access points and queries BeaconDB at `https://api.beacondb.net/v1/geolocate`.
+Visible, globally administered access point identifiers and signal strengths
+are sent to BeaconDB to obtain a coarse location. Hidden networks and SSIDs
+ending in `_nomap` are filtered out. The current BeaconDB geolocate implementation
+accepts GSM, WCDMA, LTE, and NR cell records, but not CDMA. Sending the d2vzw's
+CDMA SID/NID/base-station tuple would make BeaconDB reject the whole request,
+including valid Wi-Fi observations, so this provider omits CDMA tower data.
+When the scan has fewer than two usable access points, the request leaves
+BeaconDB's documented IP fallback enabled; that estimate is coarse and may
+reflect the network egress location rather than the handset's precise
+position. No Android APIs newer than ICS are used.
 
-When Wi-Fi is disabled or a scan cannot be started, the provider still queries available CDMA cell observations. This allows cell-only network location on d2vzw; the provider does not depend on a Wi-Fi scan broadcast to trigger a request.
+When Wi-Fi is disabled or a scan cannot be started, the provider can still
+make a rate-limited request with BeaconDB's IP fallback enabled. It does not
+depend on a Wi-Fi scan broadcast to trigger a request. Precise CDMA-only
+location requires a backend that accepts CDMA identifiers; BeaconDB's current
+geolocate API does not.
 
 Android 4.0.4 does not support TLS 1.2 in its platform TLS implementation, while
 the BeaconDB endpoint requires TLS 1.2. The provider therefore asks the already

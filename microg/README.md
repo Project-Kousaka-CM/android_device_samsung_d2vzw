@@ -23,10 +23,13 @@ binder. Its upstream online service also still points at Mozilla's retired
 Ichnaea endpoint. Rather than lower the API of 0.3.x and drag its API-19
 AndroidX dependencies onto ICS, Kousaka keeps the CM9-native
 `KousakaNetworkLocation` service and updates its backend to BeaconDB. It reports
-through CM9's original network provider interface, scans Wi-Fi and available
-legacy CDMA cell observations, and uses GmsCore's Conscrypt for TLS 1.2. This
-makes the system network provider available to Android location clients; it has
-not yet been runtime-verified on the handset in this build iteration.
+through CM9's original network provider interface, scans Wi-Fi, and uses
+GmsCore's Conscrypt for TLS 1.2. BeaconDB's current endpoint rejects CDMA cell
+records, so this provider omits them to avoid invalidating otherwise usable
+Wi-Fi observations. It leaves the backend's coarse IP fallback enabled when
+Wi-Fi observations are insufficient. Precise CDMA-only lookup needs a backend
+that supports CDMA and has suitable coverage. This provider has not yet been
+runtime-verified on the handset in this build iteration.
 
 The GmsCore snapshot includes two Kousaka compatibility adjustments:
 
