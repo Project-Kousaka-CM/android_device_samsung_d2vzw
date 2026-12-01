@@ -1,7 +1,7 @@
 # Kousaka GmsCore patches
 
-The primary snapshot is upstream GmsCore v0.3.0.233515. It is rebuilt from the
-pinned source by `scripts/build-microg-gmscore.sh 0.3.0`; the Android build
+The primary snapshot is upstream GmsCore v0.3.3.240913. It is rebuilt from the
+pinned source by `scripts/build-microg-gmscore.sh 0.3.3`; the Android build
 then signs the APK with the ROM platform key.
 
 Kousaka modifications in the device-tree history:
@@ -18,5 +18,7 @@ Kousaka modifications in the device-tree history:
   backend's documented IP fallback for CDMA-only observations.
 
 The CM9 system-provider adapter is maintained separately under
-`microg/networklocation/` because upstream GmsCore v0.3.0 exports only the
+`microg/networklocation/` because upstream GmsCore v0.3.3 exports only the
 Android v2/v3 provider actions, not CM9's legacy provider action/binder.
+
+API 14 compatibility for the newer source retains API-14-compatible AndroidX dependency versions, restores the Android 4.0 fallback around `getAccountsByTypeForPackage`, replaces API-16 `Html.escapeHtml` calls with `TextUtils.htmlEncode`, and supplies left/right layout fallbacks for pre-API-17 devices.

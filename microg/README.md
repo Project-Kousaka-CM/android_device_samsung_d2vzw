@@ -6,19 +6,21 @@ bootloader, radio, or provisioning files are part of this integration.
 
 ## Selected GmsCore revision
 
-The primary source is upstream **v0.3.0.233515**, pinned to commit
-`891503f9933a1d1b8ccc15557025f0414950e011` in `source/UPSTREAM_REVISION`.
-It is the newest tagged revision in the examined history that remains viable
-for API 14: v0.2.28, v0.2.29, and v0.3.0 declare minSdk 14, while v0.3.1 and
-later declare minSdk 19. The v0.3.0 VTM APK builds with JDK 17, Gradle 8.0,
-AGP 8.0.2, Android SDK platform 33, and build-tools 33.0.1. The packaged APK
-merges at minSdk 14 / targetSdk 29 and contains DEX 035. Its API 14 declaration
-is supported by the v0.3.0 AndroidX dependency set; lint reported no unguarded
-newer method calls. Runtime behavior on the SCH-I535 remains to be confirmed.
+The selected source is upstream **v0.3.3.240913**, pinned to commit
+`52a08bad9da51915c196a8d56a451dfc07824695` in `source/UPSTREAM_REVISION`.
+This is the newest examined pre-Compose release that can be made API 14
+compatible while retaining its authentication flows. Starting at v0.3.1,
+upstream raises minSdk to 19 and uses AndroidX dependencies with the same floor;
+v0.3.3 can use the v0.3.0 API-14-compatible AndroidX versions after source
+compatibility fixes. v0.3.4 adds Compose authentication UI with an API 21
+runtime floor, so it is not a suitable direct backport. GmsCore 0.3.3 builds
+with JDK 17, Android SDK platform 34, and build-tools 34.0.0. Its APK declares
+minSdk 14 / targetSdk 29 and contains DEX 035. The build and lint pass; runtime
+behavior on the SCH-I535 still needs handset verification.
 
 CM9's `LocationManagerService` binds the legacy
 `com.google.android.location.NetworkLocationProvider` action and the ICS
-`ILocationProvider` binder. GmsCore 0.3.0 exports only the later v2/v3 location
+`ILocationProvider` binder. GmsCore 0.3.3 exports only the later v2/v3 location
 provider actions, so Kousaka retains its small `KousakaNetworkLocation` CM9
 adapter for `LocationManager.NETWORK_PROVIDER`. GmsCore's integrated provider
 engine is also pointed at BeaconDB for clients using microG's location APIs.
@@ -41,22 +43,22 @@ Kousaka compatibility changes are kept in separate commits and documented in
   fallback for CDMA-only cell observations rather than sending an unsupported
   radio type.
 
-The prior 0.2.29 snapshot is preserved in `fallback-0.2.29/source`, alongside
-0.2.27 and 0.2.15 fallbacks. The Kousaka legacy provider described in
+The prior 0.3.0 snapshot is preserved in `fallback-0.3.0/source`; 0.2.29,
+0.2.27 and 0.2.15 snapshots are also retained as fallbacks. The Kousaka legacy provider described in
 `networklocation/README.md` remains the Android 4.0 system network provider.
 
 ## Building GmsCore
 
-For the selected 0.3.0 source, install Android SDK platform 33 and build-tools
-33.0.1, and use JDK 17:
+For the selected 0.3.3 source, install Android SDK platform 34 and build-tools
+34.0.0, and use JDK 17:
 
 ```sh
 ANDROID_SDK_ROOT=/path/to/android-sdk \
 JAVA_HOME=/path/to/jdk-17 \
-  device/samsung/d2vzw/scripts/build-microg-gmscore.sh 0.3.0
+  device/samsung/d2vzw/scripts/build-microg-gmscore.sh 0.3.3
 ```
 
-The same script can build the preserved 0.2.29 source with JDK 17 / SDK 33,
+The same script can build the preserved 0.3.0 and 0.2.29 sources with JDK 17 / SDK 33,
 or the 0.2.27 and 0.2.15 fallbacks with JDK 11 / SDK 31 and build-tools
 33.0.0. It places the unsigned APK at `microg/prebuilt/GmsCore.apk`; the
 Android ROM build signs it with the platform key through `device/samsung/d2vzw/Android.mk`.
