@@ -18,11 +18,15 @@ Kousaka modifications in the device-tree history:
 - `microg: use BeaconDB for integrated GmsCore network location`: replace the
   retired Mozilla endpoint, avoid unsupported CDMA records, and permit the
   backend's documented IP fallback for CDMA-only observations.
+- `microg: restore OkHttp startup on API 14-20`: OkHttp 5.3.2's Android
+  `PlatformRegistry` throws before GmsCore can start on API 15. Substitute a
+  pinned Kousaka AAR that selects OkHttp's common socket/TLS platform below
+  API 21 while retaining upstream Android platform selection on newer systems.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
 Android v2/v3 provider actions, not CM9's legacy provider action/binder.
 
-The v0.3.18 ICS adaptation keeps the dependency manifest floor installable on API 14, uses a native account-resolution screen instead of Compose for login, and guards or replaces Android APIs used by account, GServices, GCM, profile, and common settings paths. Specifically, it guards API-16 lock-screen state and API-17 `PendingIntent.creatorPackage`, uses UID package lookup instead of API-19 `ContentProvider.getCallingPackage`, uses `WebView.loadUrl("javascript:...")` before API 19, and explicitly closes people-database objects.
+The v0.3.18 ICS adaptation keeps the dependency manifest floor installable on API 14, uses a native account-resolution screen instead of Compose for login, and guards or replaces Android APIs used by account, GServices, GCM, profile, and common settings paths. Specifically, it guards API-16 lock-screen state and API-17 `PendingIntent.creatorPackage`, uses UID package lookup instead of API-19 `ContentProvider.getCallingPackage`, uses `WebView.loadUrl("javascript:...")` before API 19, and explicitly closes people-database objects. OkHttp's Android initializer is patched separately to prevent a fatal API-15 class-initialization exception.
 
 API 16-19 references remain in optional Wallet, Folsom secure-box/device-management, and semantic location-history features; those are unsupported on ICS and separate from network geolocation. Full lint reports 21 API findings in those optional paths and 38 RTL layout findings. Release vital lint passes. The earlier API 14 backport also restores `getAccountsByTypeForPackage` behavior, uses `TextUtils.htmlEncode` in place of API-16 `Html.escapeHtml`, and supplies left/right layout fallbacks before API 17.

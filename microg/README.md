@@ -14,13 +14,21 @@ build-tools 35.0.0, and JDK 17. The packaged APK declares minSdk 14 / targetSdk
 to permit installation on ICS, and includes compatibility changes for core
 account, GServices, GCM, and location paths.
 
+The first device run exposed an OkHttp 5.3.2 startup crash on API 15. Its
+Android platform registry now falls back to OkHttp's common socket/TLS platform
+below API 21. The adapter patch is pinned under
+`source/compat/okhttp-android-ics/` and selected through the local Maven
+repository in the GmsCore source tree.
+
 Lowering minSdk does not make every feature in modern GmsCore functional on
 Android 4.0.4. Full lint reports 21 API findings in newer optional Wallet,
 Folsom secure-box/device-management, and semantic location-history code, plus
 38 RTL layout findings. Those paths are unsupported on ICS and separate from
 network geolocation. The ordinary Google account path uses a native
 ICS-compatible account-resolution activity. APK assembly and release vital
-lint pass; account login and network location still need handset verification.
+lint pass. The API 15 OkHttp crash was reproduced from handset logs and the
+compatibility rebuild includes its fallback; account login and network location
+still need verification on that rebuild.
 
 CM9's `LocationManagerService` binds the legacy
 `com.google.android.location.NetworkLocationProvider` action and the ICS

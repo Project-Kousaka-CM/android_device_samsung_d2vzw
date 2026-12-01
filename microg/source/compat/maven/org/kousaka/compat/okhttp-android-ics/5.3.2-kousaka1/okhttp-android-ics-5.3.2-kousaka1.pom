@@ -1,0 +1,8 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.kousaka.compat</groupId>
+  <artifactId>okhttp-android-ics</artifactId>
+  <version>5.3.2-kousaka1</version>
+  <packaging>aar</packaging>
+  <name>Kousaka OkHttp Android API 14 compatibility adapter</name>
+</project>

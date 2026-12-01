@@ -111,6 +111,12 @@ logger.lifecycle('Starting build for GMS version {} ({})...', ourGmsVersionName,
 allprojects {
     apply plugin: 'idea'
 
+    configurations.configureEach {
+        resolutionStrategy.dependencySubstitution {
+            substitute module('com.squareup.okhttp3:okhttp-android') using module('org.kousaka.compat:okhttp-android-ics:5.3.2-kousaka1')
+        }
+    }
+
     group = 'org.microg.gms'
     version = ourGmsVersionName
     ext.vendingAppVersionName = ourVendingVersionName
@@ -121,6 +127,7 @@ allprojects {
 
 subprojects {
     repositories {
+        maven { url = uri("$rootDir/compat/maven") }
         mavenCentral()
         google()
         if (hasModule("hms", false)) maven {url 'https://developer.huawei.com/repo/'}
