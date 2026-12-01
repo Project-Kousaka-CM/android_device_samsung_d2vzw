@@ -198,7 +198,7 @@ public class GServicesProvider extends ContentProvider {
             Log.w(TAG, "Rejected write access for package " + Arrays.toString(getCallingPackagesCompat()));
             return 0;
         }
-        Log.d(TAG, "update caller=" + getCallingPackage() + " table=" + uri.getLastPathSegment()
+        Log.d(TAG, "update caller=" + Arrays.toString(getCallingPackagesCompat()) + " table=" + uri.getLastPathSegment()
                 + " name=" + values.getAsString("name") + " value=" + values.getAsString("value"));
         if (uri.equals(MAIN_URI)) {
             databaseHelper.put("main", values);
