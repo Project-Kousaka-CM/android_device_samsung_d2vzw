@@ -133,7 +133,10 @@ public class ProviderInstallerImpl {
         ApplicationInfo otherAppInfo = context.getPackageManager().getApplicationInfo(packageName, 0);
 
         // TODO: Move manual loading into helper function (as it is also used in both maps implementations)
-        String primaryCpuAbi = (String) ApplicationInfo.class.getField("primaryCpuAbi").get(otherAppInfo);
+        String primaryCpuAbi = Build.CPU_ABI;
+        if (Build.VERSION.SDK_INT >= 21) {
+            primaryCpuAbi = (String) ApplicationInfo.class.getField("primaryCpuAbi").get(otherAppInfo);
+        }
         if (primaryCpuAbi != null) {
             String path = "lib/" + primaryCpuAbi + "/libconscrypt_gmscore_jni.so";
             File cacheFile = new File(context.createPackageContext(packageName, 0).getCacheDir().getAbsolutePath() + "/.gmscore/" + path);
