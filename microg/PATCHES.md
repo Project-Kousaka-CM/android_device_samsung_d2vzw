@@ -47,8 +47,10 @@ Kousaka modifications in the device-tree history:
   the `oauth_token` cookie from each finished page and returns that access token
   to the native account-add task. This replaces the `EmbeddedSetup` start URL
   and adds the same cookie-on-page-finish handoff to microG, while preserving
-  microG's existing access-token exchange. It is an experimental ICS login
-  path and requires on-device verification.
+  microG's existing access-token exchange. Verified on the SCH-I535 running
+  Kousaka CM9 build `kousaka-9-20261201-EXPERIMENTAL-d2vzw-Tsundere-kitkat-auth`:
+  the user completed the 2FA flow and confirmed the account appeared in the
+  Android account list.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
