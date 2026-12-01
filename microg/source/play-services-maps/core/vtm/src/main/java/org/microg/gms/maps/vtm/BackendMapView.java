@@ -19,6 +19,7 @@ package org.microg.gms.maps.vtm;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.pm.ApplicationInfo;
+import android.os.Build;
 import android.graphics.BitmapFactory;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -63,7 +64,10 @@ public class BackendMapView extends MapView {
             if (nativeLibLoaded) return context;
             ApplicationInfo otherAppInfo = context.getPackageManager().getApplicationInfo(context.getApplicationContext().getPackageName(), 0);
 
-            String primaryCpuAbi = (String) ApplicationInfo.class.getField("primaryCpuAbi").get(otherAppInfo);
+            String primaryCpuAbi = Build.CPU_ABI;
+            if (Build.VERSION.SDK_INT >= 21) {
+                primaryCpuAbi = (String) ApplicationInfo.class.getField("primaryCpuAbi").get(otherAppInfo);
+            }
             if (primaryCpuAbi != null) {
                 String path = "lib/" + primaryCpuAbi + "/libvtm-jni.so";
                 File cacheFile = new File(context.getApplicationContext().getCacheDir().getAbsolutePath() + "/.gmscore/" + path);
