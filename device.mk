@@ -21,7 +21,10 @@ $(call inherit-product-if-exists, vendor/samsung/d2vzw/d2vzw-vendor.mk)
 # replacement. Its source and pinned build instructions live under microg/.
 PRODUCT_PACKAGES += \
     GmsCore \
-    GsfProxy
+    GsfProxy \
+    KousakaNetworkLocation \
+    com.android.location.provider \
+    com.android.location.provider.xml
 
 ## overlays
 DEVICE_PACKAGE_OVERLAYS += device/samsung/d2vzw/overlay

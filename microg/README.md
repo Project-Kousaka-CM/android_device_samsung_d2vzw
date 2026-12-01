@@ -6,13 +6,25 @@ bootloader, radio, or provisioning files are part of this integration.
 
 ## Selected GmsCore revision
 
-The primary implementation is upstream **GmsCore v0.2.27.223616**, based on
-upstream commit `0284918` (tagged by microG on 2023-01-15). It is the newest
-revision before the v0.2.28 location-stack rewrite. The v0.2.28 release notes
-explicitly say its new location stack no longer supports UnifiedNlp modules.
-That is a functional regression against this task's UnifiedNlp requirement,
-even though later revisions retain API 14 in some manifests. The later minimum
-SDK declaration therefore was not used as the version-selection rule.
+The primary GmsCore remains upstream **v0.2.27.223616**, based on commit
+`0284918`. I built current upstream **v0.3.18.252432** (commit
+`f686900c68aa84d1605b52304f6615f3593c6f50`) successfully on the host with
+JDK 17, AGP 8.13.2, and SDK 35. Its current online-location client uses
+BeaconDB, but the app declares minSdk 19 and its location services expose only
+the newer v2/v3 Android provider actions, which CM9's API-14 LocationManager
+does not bind. I lowered its minSdk in a throwaway source checkout and replaced
+WebKit 1.10 with 1.4; manifest processing then exposed additional API-19
+dependencies (`androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0` and
+`androidx.credentials:credentials:1.2.0`). Lowering Lifecycle to 2.2.0 moved
+the failure to Credentials. Those are dependency/API constraints, not just a
+stale minSdk declaration.
+
+The current release's BeaconDB endpoint and network-location behavior are
+adapted in `KousakaNetworkLocation`, a small API-14 provider service. Keeping
+GmsCore 0.2.27 preserves its working ICS-era authentication, device
+registration, and MCS/GCM code. This avoids downgrading the current source's
+many unrelated AndroidX/UI dependencies or shipping a newer provider interface
+that CM9 cannot bind.
 
 GmsCore 0.2.27 declares minSdk 14 / targetSdk 29 and compiles against SDK 31.
 Its release build completed with AGP 7.2.1, Gradle 7.3.3, Kotlin 1.7.10,
@@ -33,6 +45,10 @@ The included source snapshot has two Kousaka adjustments:
 
 * Remove the obsolete JCenter mirror so the Cronet native AAR resolves from
   Maven Central with the correct packaging.
+* Use `Build.CPU_ABI` when the Conscrypt fallback loads on API 14; the
+  `ApplicationInfo.primaryCpuAbi` field is only available from API 21. The
+  network provider APK carries the matching Conscrypt JNI library for that
+  fallback path.
 * Declare `android.permission.STATUS_BAR` and report internet condition 100
   after successful MCS/GCM login, then 0 when MCS tears down. CM9's ICS
   `ConnectivityService` turns that hint into `EXTRA_INET_CONDITION`, and
@@ -45,7 +61,10 @@ authentication, MCS/GCM, and the UnifiedNlp provider and backend interfaces.
 The release note cautions that device registration is disabled by default in
 some upgrade paths; its setting must be enabled during setup if the user wants
 Google device registration. UnifiedNlp provides the API and backend loader;
-network-location results still require a compatible backend package.
+the CM9 framework also requires an API-14 `ILocationProvider` service for
+network location. `KousakaNetworkLocation` supplies that service and uses
+BeaconDB over the network. See `networklocation/README.md` for the source
+analysis, protocol/TLS compatibility details, and certificate pin.
 
 ## Fallback
 

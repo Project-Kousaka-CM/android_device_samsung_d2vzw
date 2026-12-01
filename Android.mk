@@ -17,3 +17,26 @@ LOCAL_RESOURCE_DIR := $(LOCAL_PATH)/microg/gsfproxy/services-framework-proxy/src
 LOCAL_MANIFEST_FILE := microg/gsfproxy/services-framework-proxy/src/main/AndroidManifest.xml
 LOCAL_CERTIFICATE := platform
 include $(BUILD_PACKAGE)
+
+include $(CLEAR_VARS)
+LOCAL_PACKAGE_NAME := KousakaNetworkLocation
+LOCAL_MODULE_TAGS := optional
+LOCAL_SRC_FILES := $(call all-java-files-under,microg/networklocation/src)
+LOCAL_RESOURCE_DIR := $(LOCAL_PATH)/microg/networklocation/res
+LOCAL_MANIFEST_FILE := microg/networklocation/AndroidManifest.xml
+LOCAL_JAVA_LIBRARIES := com.android.location.provider
+LOCAL_REQUIRED_MODULES := com.android.location.provider.xml
+LOCAL_JNI_SHARED_LIBRARIES := libconscrypt_gmscore_jni
+LOCAL_MULTILIB := 32
+LOCAL_PROGUARD_ENABLED := disabled
+LOCAL_CERTIFICATE := platform
+include $(BUILD_PACKAGE)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := libconscrypt_gmscore_jni
+LOCAL_MODULE_TAGS := optional
+LOCAL_SRC_FILES := microg/networklocation/lib/libconscrypt_gmscore_jni.so
+LOCAL_MODULE_CLASS := SHARED_LIBRARIES
+LOCAL_MODULE_SUFFIX := .so
+LOCAL_MULTILIB := 32
+include $(BUILD_PREBUILT)
