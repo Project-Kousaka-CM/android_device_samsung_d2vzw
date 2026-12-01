@@ -97,7 +97,6 @@ public class LoginActivity extends AssistantActivity {
     private static final String PROGRAMMATIC_AUTH_URL = "https://accounts.google.com/o/oauth2/programmatic_auth";
     private static final String GOOGLE_SUITE_URL = "https://accounts.google.com/signin/continue";
     private static final String GOOGLE_SIGNUP_URL = "https://accounts.google.com/signup";
-    private static final String MAGIC_USER_AGENT = " MinuteMaid";
     private static final String COOKIE_OAUTH_TOKEN = "oauth_token";
     private static final String ACTION_UPDATE_ACCOUNT = "com.google.android.gms.auth.GOOGLE_ACCOUNT_CHANGE";
     private static final String PERMISSION_UPDATE_ACCOUNT = "com.google.android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE";
@@ -279,7 +278,9 @@ public class LoginActivity extends AssistantActivity {
     @SuppressLint("SetJavaScriptEnabled")
     private static void prepareWebViewSettings(Context context, WebSettings settings) {
         ProfileManager.ensureInitialized(context);
-        settings.setUserAgentString(Build.INSTANCE.generateWebViewUserAgentString(settings.getUserAgentString()) + MAGIC_USER_AGENT);
+        // Keep the native ICS WebView user agent. Rewriting it to a modern
+        // Android WebView ("wv … MinuteMaid") makes Google serve the embedded
+        // account UI that this WebKit generation cannot operate reliably.
         settings.setJavaScriptEnabled(true);
         settings.setSupportMultipleWindows(false);
         settings.setSaveFormData(false);

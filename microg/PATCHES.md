@@ -31,6 +31,13 @@ Kousaka modifications in the device-tree history:
   and viewport metadata for Google's current sign-in page, and restore touch
   focus behavior. This is a compatibility attempt; successful sign-in still
   needs on-device verification.
+- `microg: retain the native ICS WebView user agent for account login`:
+  experimental follow-up to the API-15 WebKit testing. Google’s regular sign-in
+  works in AOSP Browser, while the `EmbeddedSetup` page is not interactive in
+  either AOSP Browser or microG. Keep the same embedded account endpoint and
+  native bridge, but stop advertising a modern `wv … MinuteMaid` client so
+  Google can choose an older browser-compatible page. This candidate still
+  requires an on-device sign-in test.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
