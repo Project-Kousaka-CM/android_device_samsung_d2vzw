@@ -49,7 +49,8 @@ enum class ResultStatus(val value: Int) {
 
 fun evaluateJavascriptCallback(webView: WebView, script: String) {
     runOnMainLooper {
-        webView.evaluateJavascript(script, null)
+        if (SDK_INT >= 19) webView.evaluateJavascript(script, null)
+        else webView.loadUrl("javascript:$script")
     }
 }
 

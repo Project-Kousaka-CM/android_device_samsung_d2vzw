@@ -116,13 +116,19 @@ public class PeopleManager {
     }
 
     public static void updateOwnerAvatar(Context context, String accountName, String newAvatar) {
-        try (DatabaseHelper databaseHelper = new DatabaseHelper(context); SQLiteDatabase db = databaseHelper.getWritableDatabase()) {
+        DatabaseHelper databaseHelper = new DatabaseHelper(context);
+        SQLiteDatabase db = null;
+        try {
+            db = databaseHelper.getWritableDatabase();
             ContentValues contentValues = new ContentValues();
             contentValues.put("avatar", newAvatar);
             int rowsAffected = db.update(DatabaseHelper.OWNERS_TABLE, contentValues, "account_name = ?", new String[]{accountName});
             Log.d(TAG, "updateOwnerAvatar affected: " + rowsAffected);
         } catch (Exception e) {
             Log.e(TAG, "Error updating avatar: " + e.getMessage());
+        } finally {
+            if (db != null) db.close();
+            databaseHelper.close();
         }
     }
 
