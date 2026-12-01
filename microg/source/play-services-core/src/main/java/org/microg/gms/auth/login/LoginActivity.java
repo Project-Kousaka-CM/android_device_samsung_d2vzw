@@ -36,9 +36,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebChromeClient;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
@@ -72,6 +74,9 @@ import static android.accounts.AccountManager.VISIBILITY_USER_MANAGED_VISIBLE;
 import static android.os.Build.VERSION.SDK_INT;
 import static android.telephony.TelephonyManager.SIM_STATE_UNKNOWN;
 import static android.view.KeyEvent.KEYCODE_BACK;
+import static android.view.KeyEvent.KEYCODE_ENTER;
+import static android.view.KeyEvent.ACTION_DOWN;
+import static android.view.KeyEvent.ACTION_UP;
 import static android.view.View.INVISIBLE;
 import static android.view.View.VISIBLE;
 import static android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT;
@@ -147,6 +152,7 @@ public class LoginActivity extends AssistantActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 Log.d(TAG, "pageFinished: " + view.getUrl());
+                installFocusDiagnostics();
                 Uri uri = Uri.parse(view.getUrl());
 
                 // Begin login.
@@ -165,6 +171,20 @@ public class LoginActivity extends AssistantActivity {
                 // IDK when this is called.
                 if (url.startsWith(PROGRAMMATIC_AUTH_URL))
                     closeWeb(true);
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                if (message != null && message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    String detail = message.message();
+                    if (detail != null) {
+                        detail = detail.replaceAll("(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "<redacted-email>");
+                        if (detail.length() > 240) detail = detail.substring(0, 240);
+                    }
+                    Log.w(TAG, "Web console error at line " + message.lineNumber() + ": " + detail);
+                }
+                return true;
             }
         });
         if(getIntent().hasExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE)){
@@ -190,6 +210,9 @@ public class LoginActivity extends AssistantActivity {
                 retrieveRtToken(getIntent().getStringExtra(EXTRA_TOKEN));
             }
         } else if (android.os.Build.VERSION.SDK_INT < 21 || isReAuth) {
+            // API 21+ starts at a separate confirmation screen. ICS skips it
+            // and loads the WebView directly, so mark that step as complete.
+            state = 1;
             init();
         } else {
             setMessage(R.string.auth_before_connect);
@@ -209,10 +232,16 @@ public class LoginActivity extends AssistantActivity {
     @Override
     protected void onNextButtonClicked() {
         super.onNextButtonClicked();
-        state++;
-        if (state == 1) {
+        if (state == 0) {
+            state = 1;
             init();
-        } else if (state == -1) {
+        } else if (state == 1) {
+            state = 2;
+            webView.requestFocus();
+            webView.dispatchKeyEvent(new KeyEvent(ACTION_DOWN, KEYCODE_ENTER));
+            webView.dispatchKeyEvent(new KeyEvent(ACTION_UP, KEYCODE_ENTER));
+        } else if (state == -1 || state == -2) {
+            state = -1;
             loginCanceled();
         }
     }
@@ -220,8 +249,11 @@ public class LoginActivity extends AssistantActivity {
     @Override
     protected void onBackButtonClicked() {
         super.onBackButtonClicked();
-        state--;
-        if (state == -1) {
+        if (state <= 1 && webView.getVisibility() == VISIBLE) {
+            loginCanceled();
+        } else if (webView.canGoBack()) {
+            webView.goBack();
+        } else {
             loginCanceled();
         }
     }
@@ -332,6 +364,15 @@ public class LoginActivity extends AssistantActivity {
 
     protected void runScript(String js) {
         runOnUiThread(() -> webView.loadUrl("javascript:" + js));
+    }
+
+    private void installFocusDiagnostics() {
+        runScript("(function(){if(window.__kousakaFocusProbe)return;window.__kousakaFocusProbe=true;"
+                + "document.addEventListener('focus',function(e){var t=e.target;if(window.mm&&t)"
+                + "window.mm.reportFieldFocus(t.tagName||'',t.type||'');},true);"
+                + "document.addEventListener('touchstart',function(e){var t=e.target;"
+                + "if(window.mm&&t&&/^(INPUT|TEXTAREA|BUTTON)$/.test(t.tagName||''))"
+                + "window.mm.reportFieldTouch(t.tagName||'',t.type||'');},true);})();");
     }
 
     private void closeWeb(boolean programmaticAuth) {
@@ -691,7 +732,11 @@ public class LoginActivity extends AssistantActivity {
 
         @JavascriptInterface
         public void setAllActionsEnabled(boolean z) {
-            Log.d(TAG, "JSBridge: setAllActionsEnabled");
+            Log.d(TAG, "JSBridge: setAllActionsEnabled: " + z);
+            runOnUiThread(() -> {
+                findViewById(R.id.next_button).setEnabled(z);
+                findViewById(R.id.back_button).setEnabled(z);
+            });
         }
 
         @JavascriptInterface
@@ -712,27 +757,42 @@ public class LoginActivity extends AssistantActivity {
 
         @JavascriptInterface
         public void setPrimaryActionEnabled(boolean z) {
-            Log.d(TAG, "JSBridge: setPrimaryActionEnabled");
+            Log.d(TAG, "JSBridge: setPrimaryActionEnabled: " + z);
+            runOnUiThread(() -> findViewById(R.id.next_button).setEnabled(z));
         }
 
         @JavascriptInterface
         public void setPrimaryActionLabel(String str, int i) {
             Log.d(TAG, "JSBridge: setPrimaryActionLabel: " + str);
+            runOnUiThread(() -> setNextButtonText(TextUtils.isEmpty(str) ? null : str));
         }
 
         @JavascriptInterface
         public void setSecondaryActionEnabled(boolean z) {
-            Log.d(TAG, "JSBridge: setSecondaryActionEnabled");
+            Log.d(TAG, "JSBridge: setSecondaryActionEnabled: " + z);
+            runOnUiThread(() -> findViewById(R.id.back_button).setEnabled(z));
         }
 
         @JavascriptInterface
         public void setSecondaryActionLabel(String str, int i) {
             Log.d(TAG, "JSBridge: setSecondaryActionLabel: " + str);
+            runOnUiThread(() -> setBackButtonText(TextUtils.isEmpty(str) ? null : str));
         }
 
         @JavascriptInterface
         public final void showKeyboard() {
+            Log.d(TAG, "JSBridge: showKeyboard");
             inputMethodManager.showSoftInput(webView, SHOW_IMPLICIT);
+        }
+
+        @JavascriptInterface
+        public final void reportFieldFocus(String tag, String type) {
+            Log.d(TAG, "JSBridge: field focus " + tag + "/" + type);
+        }
+
+        @JavascriptInterface
+        public final void reportFieldTouch(String tag, String type) {
+            Log.d(TAG, "JSBridge: field touch " + tag + "/" + type);
         }
 
         @JavascriptInterface

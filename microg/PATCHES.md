@@ -36,8 +36,15 @@ Kousaka modifications in the device-tree history:
   works in AOSP Browser, while the `EmbeddedSetup` page is not interactive in
   either AOSP Browser or microG. Keep the same embedded account endpoint and
   native bridge, but stop advertising a modern `wv … MinuteMaid` client so
-  Google can choose an older browser-compatible page. This candidate still
-  requires an on-device sign-in test.
+  Google can choose an older browser-compatible page. Device logs confirm
+  this reaches `/v3/signin/identifier` and initializes the JS bridge, but the
+  form still needs on-device interaction testing.
+- `microg: wire and trace ICS embedded login actions`: align the ICS login
+  state with the skipped API-21 confirmation screen, forward the native Next
+  action as Enter to the focused WebView field, and connect Google’s primary
+  and secondary action label/enabled callbacks to the assistant buttons. Add
+  privacy-limited WebView console and form-focus diagnostics to identify any
+  remaining ICS WebKit interaction failures.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
