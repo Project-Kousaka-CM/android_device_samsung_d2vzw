@@ -29,8 +29,10 @@ Folsom secure-box/device-management, and semantic location-history code, plus
 network geolocation. The ordinary Google account path uses a native
 ICS-compatible account-resolution activity. APK assembly and release vital
 lint pass. The API 15 OkHttp crash was reproduced from handset logs and the
-compatibility rebuild includes its fallback; account login and network location
-still need verification on that rebuild.
+compatibility rebuild includes its fallback. On-device verification confirmed
+microG Settings opens, and after Android's master Location switch was enabled,
+the CM9 network provider successfully reported a coarse BeaconDB/IP fallback
+fix. Google account login remains unverified.
 
 CM9's `LocationManagerService` binds the legacy
 `com.google.android.location.NetworkLocationProvider` action and the ICS
