@@ -2,17 +2,15 @@
 
 CM9's shared d2-common overlay configures the framework to bind the action
 `com.google.android.location.NetworkLocationProvider` and expects Android 4.0's
-`ILocationProvider` binder interface. GmsCore v0.2.28 and v0.2.29 still declare
-minSdk 14, but their system-provider service exports only the Android v2/v3
-provider actions; it cannot be bound directly by CM9. Starting at v0.3.2,
-GmsCore declares minSdk 19, and current revisions also require newer AndroidX
-APIs. The ROM therefore uses GmsCore v0.2.29 for its API-14-compatible Google
-services implementation and this companion as the actual ICS system network
-provider.
+`ILocationProvider` binder interface. GmsCore v0.3.0 also declares minSdk 14, but its system-provider service
+exports only the Android v2/v3 provider actions; it cannot be bound directly
+by CM9. The ROM therefore uses GmsCore v0.3.0 for Google services and this
+companion as the actual ICS system network provider. The prebuilt retains
+0.2.29 as a buildable fallback.
 
-GmsCore's 0.2.29 bundled online service still uses Mozilla's retired Ichnaea
-endpoint. This provider instead calls BeaconDB's compatible API at
-`https://api.beacondb.net/v1/geolocate`.
+The separate ICS provider and the patched GmsCore 0.3.0 integrated client both
+use BeaconDB's compatible API at `https://api.beacondb.net/v1/geolocate`; the
+upstream 0.3.0 client previously used Mozilla's retired Ichnaea endpoint.
 
 This companion system app implements the CM9 provider interface using the
 framework's `com.android.location.provider` library. It scans nearby Wi-Fi
