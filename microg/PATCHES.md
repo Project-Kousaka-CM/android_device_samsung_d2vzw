@@ -50,7 +50,10 @@ Kousaka modifications in the device-tree history:
   microG's existing access-token exchange. Verified on the SCH-I535 running
   Kousaka CM9 build `kousaka-9-20261201-EXPERIMENTAL-d2vzw-Tsundere-kitkat-auth`:
   the user completed the 2FA flow and confirmed the account appeared in the
-  Android account list.
+  Android account list. Further testing confirmed microG account-management
+  pages open already authenticated, demonstrating that the login cookie
+  carries into other microG functions. Those pages still render/interact
+  poorly in the ICS WebView; that is a separate UI compatibility issue.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
