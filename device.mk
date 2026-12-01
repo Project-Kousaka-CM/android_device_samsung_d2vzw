@@ -17,6 +17,12 @@
 ## (2) Also get non-open-source specific aspects if available
 $(call inherit-product-if-exists, vendor/samsung/d2vzw/d2vzw-vendor.mk)
 
+# Project Kousaka includes microG GmsCore as the system Google Play Services
+# replacement. Its source and pinned build instructions live under microg/.
+PRODUCT_PACKAGES += \
+    GmsCore \
+    GsfProxy
+
 ## overlays
 DEVICE_PACKAGE_OVERLAYS += device/samsung/d2vzw/overlay
 
