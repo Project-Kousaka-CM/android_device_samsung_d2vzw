@@ -98,8 +98,7 @@ public class LoginActivity extends AssistantActivity {
     public static final int STATUS_BAR_DISABLE_BACK = 0x00400000;
 
     private static final String TAG = "GmsAuthLoginBrowser";
-    private static final String EMBEDDED_SETUP_URL = "https://accounts.google.com/EmbeddedSetup";
-    private static final String EMBEDDED_RE_AUTH_URL = "https://accounts.google.com/embedded/reauth/v2/android";
+    private static final String ANDROID_AUTH_URL = "https://accounts.google.com/o/android/auth";
     private static final String PROGRAMMATIC_AUTH_URL = "https://accounts.google.com/o/oauth2/programmatic_auth";
     private static final String GOOGLE_SUITE_URL = "https://accounts.google.com/signin/continue";
     private static final String GOOGLE_SIGNUP_URL = "https://accounts.google.com/signup";
@@ -119,6 +118,7 @@ public class LoginActivity extends AssistantActivity {
     private ViewGroup authContent;
     private int state = 0;
     private boolean isReAuth = false;
+    private boolean isFinalizing = false;
     private Account reAuthAccount;
 
     @SuppressLint("AddJavascriptInterface")
@@ -160,6 +160,10 @@ public class LoginActivity extends AssistantActivity {
             public void onPageFinished(WebView view, String url) {
                 Log.d(TAG, "pageFinished: " + view.getUrl());
                 installFocusDiagnostics();
+                if (hasOAuthTokenCookie(view.getUrl())) {
+                    closeWeb(false);
+                    return;
+                }
                 Uri uri = Uri.parse(view.getUrl());
 
                 // Begin login.
@@ -367,8 +371,7 @@ public class LoginActivity extends AssistantActivity {
     }
 
     private void loadLoginPage() {
-        String tmpl = getIntent().hasExtra(EXTRA_TMPL) ? getIntent().getStringExtra(EXTRA_TMPL) : TMPL_NEW_ACCOUNT;
-        webView.loadUrl(buildUrl(tmpl, Utils.getLocale(this)));
+        webView.loadUrl(buildUrl(Utils.getLocale(this)));
     }
 
     protected void runScript(String js) {
@@ -384,18 +387,35 @@ public class LoginActivity extends AssistantActivity {
     }
 
     private void closeWeb(boolean programmaticAuth) {
+        if (isFinalizing) return;
         setMessage(R.string.auth_finalize);
         runOnUiThread(() -> webView.setVisibility(INVISIBLE));
-        String cookies = CookieManager.getInstance().getCookie(programmaticAuth ? PROGRAMMATIC_AUTH_URL : EMBEDDED_SETUP_URL);
-        String[] temp = cookies.split(";");
-        for (String ar1 : temp) {
-            if (ar1.trim().startsWith(COOKIE_OAUTH_TOKEN + "=")) {
-                String[] temp1 = ar1.split("=");
-                retrieveRtToken(temp1[1]);
-                return;
-            }
+        String cookieUrl = programmaticAuth ? PROGRAMMATIC_AUTH_URL : webView.getUrl();
+        String token = getOAuthTokenCookie(cookieUrl);
+        if (!TextUtils.isEmpty(token)) {
+            isFinalizing = true;
+            retrieveRtToken(token);
+            return;
         }
         showError(R.string.auth_general_error_desc);
+    }
+
+    private boolean hasOAuthTokenCookie(String url) {
+        return !TextUtils.isEmpty(getOAuthTokenCookie(url));
+    }
+
+    private String getOAuthTokenCookie(String url) {
+        if (TextUtils.isEmpty(url)) return null;
+        String cookies = CookieManager.getInstance().getCookie(url);
+        if (cookies == null) return null;
+        for (String cookie : cookies.split(";")) {
+            String value = cookie.trim();
+            int equals = value.indexOf('=');
+            if (equals > 0 && COOKIE_OAUTH_TOKEN.equals(value.substring(0, equals))) {
+                return value.substring(equals + 1);
+            }
+        }
+        return null;
     }
 
     private void retrieveRtToken(String oAuthToken) {
@@ -538,18 +558,17 @@ public class LoginActivity extends AssistantActivity {
         return super.onKeyDown(keyCode, event);
     }
 
-    private String buildUrl(String tmpl, Locale locale) {
-        String uriString = isReAuth ? EMBEDDED_RE_AUTH_URL : EMBEDDED_SETUP_URL;
+    private String buildUrl(Locale locale) {
+        String uriString = ANDROID_AUTH_URL;
         Uri.Builder builder = Uri.parse(uriString).buildUpon()
                 .appendQueryParameter("source", "android")
-                .appendQueryParameter("xoauth_display_name", "Android Device")
+                .appendQueryParameter("xoauth_display_name", "Android Phone")
                 .appendQueryParameter("lang", locale.getLanguage())
                 .appendQueryParameter("cc", locale.getCountry().toLowerCase(Locale.US))
-                .appendQueryParameter("langCountry", locale.toString().toLowerCase(Locale.US))
-                .appendQueryParameter("hl", locale.toString().replace("_", "-"))
-                .appendQueryParameter("tmpl", tmpl);
+                .appendQueryParameter("langCountry", (locale.getLanguage() + "_" + locale.getCountry()).toLowerCase(Locale.US));
         if (isReAuth && reAuthAccount != null) {
             builder.appendQueryParameter("Email", reAuthAccount.name);
+            builder.appendQueryParameter("tmpl", "reauth");
         }
         return builder.build().toString();
     }

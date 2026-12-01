@@ -32,13 +32,8 @@ Kousaka modifications in the device-tree history:
   focus behavior. This is a compatibility attempt; successful sign-in still
   needs on-device verification.
 - `microg: retain the native ICS WebView user agent for account login`:
-  experimental follow-up to the API-15 WebKit testing. Google’s regular sign-in
-  works in AOSP Browser, while the `EmbeddedSetup` page is not interactive in
-  either AOSP Browser or microG. Keep the same embedded account endpoint and
-  native bridge, but stop advertising a modern `wv … MinuteMaid` client so
-  Google can choose an older browser-compatible page. Device logs confirm
-  this reaches `/v3/signin/identifier` and initializes the JS bridge, but the
-  form still needs on-device interaction testing.
+  experimental follow-up to the API-15 WebKit testing. This did not make the
+  embedded sign-in page interactive; the direct text fields remained untappable.
 - `microg: wire and trace ICS embedded login actions`: align the ICS login
   state with the skipped API-21 confirmation screen, forward the native Next
   action as Enter to the focused WebView field, and connect Google’s primary
@@ -46,6 +41,14 @@ Kousaka modifications in the device-tree history:
   privacy-limited WebView console, native touch, and form-focus diagnostics to
   identify any remaining ICS WebKit interaction failures. Touch logging records
   coordinates and element tag/type only; it never records field contents.
+- `microg: follow KitKat Google Login Service browser handoff`: inspection of
+  Open GApps ARM 4.4.4-1227136's `GoogleLoginService.apk` showed that its
+  browser stage loads `https://accounts.google.com/o/android/auth`, then reads
+  the `oauth_token` cookie from each finished page and returns that access token
+  to the native account-add task. This replaces the `EmbeddedSetup` start URL
+  and adds the same cookie-on-page-finish handoff to microG, while preserving
+  microG's existing access-token exchange. It is an experimental ICS login
+  path and requires on-device verification.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
