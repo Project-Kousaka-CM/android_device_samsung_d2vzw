@@ -43,8 +43,9 @@ Kousaka modifications in the device-tree history:
   state with the skipped API-21 confirmation screen, forward the native Next
   action as Enter to the focused WebView field, and connect Google’s primary
   and secondary action label/enabled callbacks to the assistant buttons. Add
-  privacy-limited WebView console and form-focus diagnostics to identify any
-  remaining ICS WebKit interaction failures.
+  privacy-limited WebView console, native touch, and form-focus diagnostics to
+  identify any remaining ICS WebKit interaction failures. Touch logging records
+  coordinates and element tag/type only; it never records field contents.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the

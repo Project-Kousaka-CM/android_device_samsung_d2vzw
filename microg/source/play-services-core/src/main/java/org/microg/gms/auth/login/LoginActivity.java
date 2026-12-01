@@ -32,6 +32,7 @@ import android.text.TextUtils;
 import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
@@ -129,6 +130,12 @@ public class LoginActivity extends AssistantActivity {
         inputMethodManager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         webView = createWebView(this);
         webView.addJavascriptInterface(new JsBridge(), "mm");
+        webView.setOnTouchListener((view, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP) {
+                Log.d(TAG, "WebView touch action=" + event.getAction() + " x=" + (int) event.getX() + " y=" + (int) event.getY());
+            }
+            return false;
+        });
         authContent = (ViewGroup) findViewById(R.id.auth_content);
         ((ViewGroup) findViewById(R.id.auth_root)).addView(webView);
         // Keep the callbacks on the platform API available on Android 4.0.4.
@@ -182,7 +189,9 @@ public class LoginActivity extends AssistantActivity {
                         detail = detail.replaceAll("(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "<redacted-email>");
                         if (detail.length() > 240) detail = detail.substring(0, 240);
                     }
-                    Log.w(TAG, "Web console error at line " + message.lineNumber() + ": " + detail);
+                    Uri source = Uri.parse(message.sourceId() == null ? "" : message.sourceId());
+                    Log.w(TAG, "Web console error at " + source.getHost() + source.getPath()
+                            + ":" + message.lineNumber() + ": " + detail);
                 }
                 return true;
             }
@@ -371,8 +380,7 @@ public class LoginActivity extends AssistantActivity {
                 + "document.addEventListener('focus',function(e){var t=e.target;if(window.mm&&t)"
                 + "window.mm.reportFieldFocus(t.tagName||'',t.type||'');},true);"
                 + "document.addEventListener('touchstart',function(e){var t=e.target;"
-                + "if(window.mm&&t&&/^(INPUT|TEXTAREA|BUTTON)$/.test(t.tagName||''))"
-                + "window.mm.reportFieldTouch(t.tagName||'',t.type||'');},true);})();");
+                + "if(window.mm&&t)window.mm.reportFieldTouch(t.tagName||'',t.type||'');},true);})();");
     }
 
     private void closeWeb(boolean programmaticAuth) {
