@@ -6,63 +6,60 @@ bootloader, radio, or provisioning files are part of this integration.
 
 ## Selected GmsCore revision
 
-The primary GmsCore is upstream **v0.2.29.233013**, pinned to commit
-`dd8c5601f5a521fbf48a2bdcaf4b5ccc13340753` in `source/UPSTREAM_REVISION`.
-This is the newest tagged release before upstream raised its minimum API to 19:
-0.2.28 and 0.2.29 declare minSdk 14, while 0.3.2 declares minSdk 19. The
-0.2.29 VTM release APK builds successfully with JDK 17, Gradle 8.0, AGP 8.0.2,
-Android SDK platform 33, and build-tools 33.0.1. The resulting APK declares
-minSdk 14 / targetSdk 29 and contains DEX 035, which the ICS Dalvik runtime
-supports. It retains GmsCore authentication, device check-in/registration, and
-MCS/GCM implementations.
+The primary source is upstream **v0.3.0.233515**, pinned to commit
+`891503f9933a1d1b8ccc15557025f0414950e011` in `source/UPSTREAM_REVISION`.
+It is the newest tagged revision in the examined history that remains viable
+for API 14: v0.2.28, v0.2.29, and v0.3.0 declare minSdk 14, while v0.3.1 and
+later declare minSdk 19. The v0.3.0 VTM APK builds with JDK 17, Gradle 8.0,
+AGP 8.0.2, Android SDK platform 33, and build-tools 33.0.1. The packaged APK
+merges at minSdk 14 / targetSdk 29 and contains DEX 035. Its API 14 declaration
+is supported by the v0.3.0 AndroidX dependency set; lint reported no unguarded
+newer method calls. Runtime behavior on the SCH-I535 remains to be confirmed.
 
-The newer 0.2.29 network engine is not directly usable as CM9's system provider:
-its service exports Android's v2/v3 provider actions, while ICS binds the legacy
-`com.google.android.location.NetworkLocationProvider` action and `ILocationProvider`
-binder. Its upstream online service also still points at Mozilla's retired
-Ichnaea endpoint. Rather than lower the API of 0.3.x and drag its API-19
-AndroidX dependencies onto ICS, Kousaka keeps the CM9-native
-`KousakaNetworkLocation` service and updates its backend to BeaconDB. It reports
-through CM9's original network provider interface, scans Wi-Fi, and uses
-GmsCore's Conscrypt for TLS 1.2. BeaconDB's current endpoint rejects CDMA cell
-records, so this provider omits them to avoid invalidating otherwise usable
-Wi-Fi observations. It leaves the backend's coarse IP fallback enabled when
-Wi-Fi observations are insufficient. Precise CDMA-only lookup needs a backend
-that supports CDMA and has suitable coverage. This provider has not yet been
-runtime-verified on the handset in this build iteration.
+CM9's `LocationManagerService` binds the legacy
+`com.google.android.location.NetworkLocationProvider` action and the ICS
+`ILocationProvider` binder. GmsCore 0.3.0 exports only the later v2/v3 location
+provider actions, so Kousaka retains its small `KousakaNetworkLocation` CM9
+adapter for `LocationManager.NETWORK_PROVIDER`. GmsCore's integrated provider
+engine is also pointed at BeaconDB for clients using microG's location APIs.
+The current BeaconDB service accepts GSM/WCDMA/LTE/NR tower records but not
+CDMA. The Kousaka and GmsCore providers therefore omit CDMA records to avoid
+invalidating Wi-Fi requests; CDMA-only requests use the documented coarse IP
+fallback. Accurate CDMA-only positioning needs a CDMA-capable database with
+coverage for the handset's SID/NID/BID.
 
-The GmsCore snapshot includes two Kousaka compatibility adjustments:
+Kousaka compatibility changes are kept in separate commits and documented in
+`PATCHES.md`:
 
-* Use `Build.CPU_ABI` to load Conscrypt on API 14; access
-  `ApplicationInfo.primaryCpuAbi` only on API 21 and later. The companion
-  provider APK bundles the matching Conscrypt JNI library.
-* Declare `android.permission.STATUS_BAR` and report MCS internet condition
-  100 after GCM login, then 0 when MCS tears down. CM9's ICS
-  `ConnectivityService` turns the hint into `EXTRA_INET_CONDITION`, and
-  SystemUI selects its native orange `*_fully` network assets above 50.
-  Reflection avoids a compile-time dependency on the hidden method.
+* Load Conscrypt and VTM Maps JNI with `Build.CPU_ABI` on API 14, using
+  `ApplicationInfo.primaryCpuAbi` only on API 21 and later.
+* Report MCS connectivity through ICS's hidden `reportInetCondition` method
+  after GCM login and on teardown. Reflection keeps the code compilable against
+  the public SDK; CM9 ConnectivityService translates the hint into the native
+  orange network icons.
+* Route GmsCore's integrated online location client to BeaconDB, and use its IP
+  fallback for CDMA-only cell observations rather than sending an unsupported
+  radio type.
 
-The previous 0.2.27.223616 source snapshot is preserved in
-`fallback-0.2.27/source`; 0.2.15.204713 remains available in
-`fallback-0.2.15/source`. Upstream 0.2.27's UnifiedNlp backend interface is not
-used as the system-provider contract here; CM9 requires the separate API-14
-provider service described in `networklocation/README.md`.
+The prior 0.2.29 snapshot is preserved in `fallback-0.2.29/source`, alongside
+0.2.27 and 0.2.15 fallbacks. The Kousaka legacy provider described in
+`networklocation/README.md` remains the Android 4.0 system network provider.
 
 ## Building GmsCore
 
-For the selected 0.2.29 source, install Android SDK platform 33 and build-tools
+For the selected 0.3.0 source, install Android SDK platform 33 and build-tools
 33.0.1, and use JDK 17:
 
 ```sh
 ANDROID_SDK_ROOT=/path/to/android-sdk \
 JAVA_HOME=/path/to/jdk-17 \
-  device/samsung/d2vzw/scripts/build-microg-gmscore.sh 0.2.29
+  device/samsung/d2vzw/scripts/build-microg-gmscore.sh 0.3.0
 ```
 
-From an Android source checkout, the same script can rebuild the preserved
-0.2.27 or 0.2.15 source with SDK 31, build-tools 33.0.0, and JDK 11. It builds the VTM variant and places the
-unsigned APK at `prebuilt/GmsCore.apk`; the Android ROM build signs it with the
-platform key through `device/samsung/d2vzw/Android.mk`.
+The same script can build the preserved 0.2.29 source with JDK 17 / SDK 33,
+or the 0.2.27 and 0.2.15 fallbacks with JDK 11 / SDK 31 and build-tools
+33.0.0. It places the unsigned APK at `microg/prebuilt/GmsCore.apk`; the
+Android ROM build signs it with the platform key through `device/samsung/d2vzw/Android.mk`.
 
 ## GsfProxy
 

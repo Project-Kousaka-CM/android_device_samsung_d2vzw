@@ -490,7 +490,6 @@ public class McsService extends Service implements Handler.Callback {
         if (loginResponse.error == null) {
             GcmPrefs.clearLastPersistedId(this);
             logd(this, "Logged in");
-            reportInetCondition(100);
             wakeLock.release();
         } else {
             throw new RuntimeException("Could not login: " + loginResponse.error);
@@ -790,20 +789,6 @@ public class McsService extends Service implements Handler.Callback {
         }
     }
 
-    /** Report MCS connectivity to Android 4.0 for its native network status icons. */
-    private void reportInetCondition(int condition) {
-        try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            NetworkInfo activeNetwork = cm != null ? cm.getActiveNetworkInfo() : null;
-            if (activeNetwork == null || !activeNetwork.isConnected()) return;
-            ConnectivityManager.class
-                    .getMethod("reportInetCondition", int.class, int.class)
-                    .invoke(cm, activeNetwork.getType(), condition);
-        } catch (Exception e) {
-            Log.d(TAG, "Unable to report network condition", e);
-        }
-    }
-
     private void handleTeardown(android.os.Message msg) {
         if (wasTornDown) {
             // This can get called multiple times from different places via MSG_TEARDOWN
@@ -813,7 +798,6 @@ public class McsService extends Service implements Handler.Callback {
             return;
         }
         wasTornDown = true;
-        reportInetCondition(0);
         closeAll();
 
         scheduleReconnect(this);

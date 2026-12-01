@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2020, microG Project Team
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+
+<resources>
+    <string name="menu_advanced">Додатково</string>
+
+    <string name="list_no_item_none">Порожньо</string>
+
+    <string name="service_status_disabled">Вимкнуто</string>
+    <string name="service_status_enabled">Увімкнуто</string>
+    <string name="service_status_automatic">Автоматично</string>
+    <string name="service_status_manual">Вручну</string>
+</resources>

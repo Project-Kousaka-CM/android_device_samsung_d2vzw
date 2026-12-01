@@ -3,10 +3,20 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GMSCORE_DIR="$ROOT_DIR/microg"
-VERSION="${1:-0.2.29}"
+VERSION="${1:-0.3.0}"
 case "$VERSION" in
-  0.2.29)
+  0.3.0)
     SOURCE_DIR="$GMSCORE_DIR/source"
+    TAG="v0.3.0.233515"
+    JAVA_MAJOR=17
+    SDK_PLATFORM=33
+    BUILD_TOOLS=33.0.1
+    BUILD_TASK=':play-services-core:assembleVtmDefaultRelease'
+    LINT_TASK=':play-services-core:lintVtmDefaultRelease'
+    APK_RELATIVE='play-services-core/build/outputs/apk/vtmDefault/release/com.google.android.gms-233515000.apk'
+    ;;
+  0.2.29)
+    SOURCE_DIR="$GMSCORE_DIR/fallback-0.2.29/source"
     TAG="v0.2.29.233013"
     JAVA_MAJOR=17
     SDK_PLATFORM=33
@@ -36,7 +46,7 @@ case "$VERSION" in
     APK_RELATIVE='play-services-core/build/outputs/apk/withVtmWithoutNearby/release/play-services-core-withVtm-withoutNearby-release-unsigned.apk'
     ;;
   *)
-    echo 'Choose GmsCore 0.2.29, 0.2.27, or 0.2.15.' >&2
+    echo 'Choose GmsCore 0.3.0, 0.2.29, 0.2.27, or 0.2.15.' >&2
     exit 2
     ;;
 esac

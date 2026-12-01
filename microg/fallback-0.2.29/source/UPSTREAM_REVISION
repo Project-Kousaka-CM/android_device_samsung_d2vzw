@@ -1,0 +1,5 @@
+CyanogenMod/microG GmsCore
+Tag: v0.2.29.233013
+Commit: dd8c5601f5a521fbf48a2bdcaf4b5ccc13340753
+Tag object commit verified from https://github.com/microg/GmsCore.git
+Kousaka patches: ProviderInstallerImpl API-14 ABI fallback; MCS internet-condition report for ICS orange indicators.
