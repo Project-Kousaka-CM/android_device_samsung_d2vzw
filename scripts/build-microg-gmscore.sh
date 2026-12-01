@@ -3,10 +3,20 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GMSCORE_DIR="$ROOT_DIR/microg"
-VERSION="${1:-0.3.0}"
+VERSION="${1:-0.3.3}"
 case "$VERSION" in
-  0.3.0)
+  0.3.3)
     SOURCE_DIR="$GMSCORE_DIR/source"
+    TAG="v0.3.3.240913"
+    JAVA_MAJOR=17
+    SDK_PLATFORM=34
+    BUILD_TOOLS=34.0.0
+    BUILD_TASK=':play-services-core:assembleVtmDefaultRelease'
+    LINT_TASK=':play-services-core:lintVtmDefaultRelease'
+    APK_RELATIVE=''
+    ;;
+  0.3.0)
+    SOURCE_DIR="$GMSCORE_DIR/fallback-0.3.0/source"
     TAG="v0.3.0.233515"
     JAVA_MAJOR=17
     SDK_PLATFORM=33
@@ -46,7 +56,7 @@ case "$VERSION" in
     APK_RELATIVE='play-services-core/build/outputs/apk/withVtmWithoutNearby/release/play-services-core-withVtm-withoutNearby-release-unsigned.apk'
     ;;
   *)
-    echo 'Choose GmsCore 0.3.0, 0.2.29, 0.2.27, or 0.2.15.' >&2
+    echo 'Choose GmsCore 0.3.3, 0.3.0, 0.2.29, 0.2.27, or 0.2.15.' >&2
     exit 2
     ;;
 esac
@@ -90,7 +100,11 @@ if [[ "${GMSCORE_FULL_LINT:-0}" == 1 ]]; then
   ./gradlew "$LINT_TASK" --no-daemon --console=plain
 fi
 
-APK="$BUILD_SOURCE_DIR/$APK_RELATIVE"
+if [[ -n "$APK_RELATIVE" ]]; then
+  APK="$BUILD_SOURCE_DIR/$APK_RELATIVE"
+else
+  APK="$(find "$BUILD_SOURCE_DIR/play-services-core/build/outputs/apk/vtmDefault/release" -maxdepth 1 -type f -name 'com.google.android.gms-*.apk' -print -quit)"
+fi
 test -s "$APK"
 install -m 0644 "$APK" "$GMSCORE_DIR/prebuilt/GmsCore.apk"
 sha256sum "$GMSCORE_DIR/prebuilt/GmsCore.apk"
