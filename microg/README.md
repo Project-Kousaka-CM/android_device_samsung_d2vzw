@@ -6,17 +6,23 @@ bootloader, radio, or provisioning files are part of this integration.
 
 ## Selected GmsCore revision
 
-The selected source is upstream **v0.3.3.240913**, pinned to commit
-`52a08bad9da51915c196a8d56a451dfc07824695` in `source/UPSTREAM_REVISION`.
-This is the newest examined pre-Compose release that can be made API 14
-compatible while retaining its authentication flows. Starting at v0.3.1,
-upstream raises minSdk to 19 and uses AndroidX dependencies with the same floor;
-v0.3.3 can use the v0.3.0 API-14-compatible AndroidX versions after source
-compatibility fixes. v0.3.4 adds Compose authentication UI with an API 21
-runtime floor, so it is not a suitable direct backport. GmsCore 0.3.3 builds
-with JDK 17, Android SDK platform 34, and build-tools 34.0.0. Its APK declares
-minSdk 14 / targetSdk 29 and contains DEX 035. The build and lint pass; runtime
-behavior on the SCH-I535 still needs handset verification.
+The selected source is upstream **v0.3.18.252432**, pinned to commit
+`f686900c68aa84d1605b52304f6615f3593c6f50` in `source/UPSTREAM_REVISION`.
+This revision was selected after building it with Android SDK platform 35,
+build-tools 35.0.0, and JDK 17. The packaged APK declares minSdk 14 / targetSdk
+29 and uses DEX 035. The source explicitly overrides dependency manifest floors
+to permit installation on ICS, and includes compatibility changes for core
+account, GServices, GCM, and location paths.
+
+Lowering minSdk does not make every feature in modern GmsCore functional on
+Android 4.0.4. Full lint identifies API 16-19 references in newer optional
+features, including Folsom secure-box/device-management, Wallet, and semantic
+location-history backup; those flows are not part of the supported ICS feature
+set. The ordinary Google account path is retained with a native ICS-compatible
+account resolution activity. The current APK build and vital lint pass; full
+lint still reports optional-feature API and RTL findings. Runtime behavior on
+the SCH-I535, especially account login and network location, still needs handset
+verification.
 
 CM9's `LocationManagerService` binds the legacy
 `com.google.android.location.NetworkLocationProvider` action and the ICS
@@ -49,18 +55,19 @@ The prior 0.3.0 snapshot is preserved in `fallback-0.3.0/source`; 0.2.29,
 
 ## Building GmsCore
 
-For the selected 0.3.3 source, install Android SDK platform 34 and build-tools
-34.0.0, and use JDK 17:
+For the selected 0.3.18 source, install Android SDK platform 35 and build-tools
+35.0.0, and use JDK 17:
 
 ```sh
 ANDROID_SDK_ROOT=/path/to/android-sdk \
 JAVA_HOME=/path/to/jdk-17 \
-  device/samsung/d2vzw/scripts/build-microg-gmscore.sh 0.3.3
+  device/samsung/d2vzw/scripts/build-microg-gmscore.sh 0.3.18
 ```
 
-The same script can build the preserved 0.3.0 and 0.2.29 sources with JDK 17 / SDK 33,
-or the 0.2.27 and 0.2.15 fallbacks with JDK 11 / SDK 31 and build-tools
-33.0.0. It places the unsigned APK at `microg/prebuilt/GmsCore.apk`; the
+The previous 0.3.3 source is preserved at `fallback-0.3.3`; 0.3.0 and 0.2.29
+also use JDK 17 / SDK 33, while 0.2.27 and 0.2.15 use JDK 11 / SDK 31 and
+build-tools 33.0.0. These older builds remain available by passing their version
+to the script. It places the unsigned APK at `microg/prebuilt/GmsCore.apk`; the
 Android ROM build signs it with the platform key through `device/samsung/d2vzw/Android.mk`.
 
 ## GsfProxy
