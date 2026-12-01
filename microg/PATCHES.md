@@ -11,7 +11,8 @@ Kousaka modifications in the device-tree history:
   `ApplicationInfo.primaryCpuAbi` does not exist.
 - `microg: restore ICS MCS internet-condition reporting`: report successful
   GCM/MCS connectivity to CM9 ConnectivityService and clear the state on
-  teardown, using reflection for the hidden Android 4.0 API.
+  teardown, using reflection for the hidden Android 4.0 API. It requests
+  CM9's signature-or-system `STATUS_BAR` permission, which that API enforces.
 - `microg: use BeaconDB for integrated GmsCore network location`: replace the
   retired Mozilla endpoint, avoid unsupported CDMA records, and permit the
   backend's documented IP fallback for CDMA-only observations.
