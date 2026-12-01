@@ -20,7 +20,9 @@ Kousaka modifications in the device-tree history:
   backend's documented IP fallback for CDMA-only observations.
 
 The CM9 system-provider adapter is maintained separately under
-`microg/networklocation/` because upstream GmsCore v0.3.3 exports only the
+`microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
 Android v2/v3 provider actions, not CM9's legacy provider action/binder.
 
-The v0.3.18 ICS adaptation keeps the dependency manifest floor installable on API 14, uses a native account-resolution screen instead of Compose for the login flow, and guards or replaces Android APIs used by account, GServices, GCM, and common settings paths. API 16-19 APIs remain in optional modern features (Folsom device management, Wallet, and location-history backup); those are not supported on ICS. Full lint also reports RTL-only layout errors; release vital lint passes. The upstream snapshot also includes compatibility edits from the earlier API 14 backport: the Android 4.0 fallback around `getAccountsByTypeForPackage`, `TextUtils.htmlEncode` in place of API-16 `Html.escapeHtml`, and left/right layout fallbacks for pre-API-17 devices.
+The v0.3.18 ICS adaptation keeps the dependency manifest floor installable on API 14, uses a native account-resolution screen instead of Compose for login, and guards or replaces Android APIs used by account, GServices, GCM, profile, and common settings paths. Specifically, it guards API-16 lock-screen state and API-17 `PendingIntent.creatorPackage`, uses UID package lookup instead of API-19 `ContentProvider.getCallingPackage`, uses `WebView.loadUrl("javascript:...")` before API 19, and explicitly closes people-database objects.
+
+API 16-19 references remain in optional Wallet, Folsom secure-box/device-management, and semantic location-history features; those are unsupported on ICS and separate from network geolocation. Full lint reports 21 API findings in those optional paths and 38 RTL layout findings. Release vital lint passes. The earlier API 14 backport also restores `getAccountsByTypeForPackage` behavior, uses `TextUtils.htmlEncode` in place of API-16 `Html.escapeHtml`, and supplies left/right layout fallbacks before API 17.

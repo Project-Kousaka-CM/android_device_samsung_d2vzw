@@ -15,18 +15,16 @@ to permit installation on ICS, and includes compatibility changes for core
 account, GServices, GCM, and location paths.
 
 Lowering minSdk does not make every feature in modern GmsCore functional on
-Android 4.0.4. Full lint identifies API 16-19 references in newer optional
-features, including Folsom secure-box/device-management, Wallet, and semantic
-location-history backup; those flows are not part of the supported ICS feature
-set. The ordinary Google account path is retained with a native ICS-compatible
-account resolution activity. The current APK build and vital lint pass; full
-lint still reports optional-feature API and RTL findings. Runtime behavior on
-the SCH-I535, especially account login and network location, still needs handset
-verification.
+Android 4.0.4. Full lint reports 21 API findings in newer optional Wallet,
+Folsom secure-box/device-management, and semantic location-history code, plus
+38 RTL layout findings. Those paths are unsupported on ICS and separate from
+network geolocation. The ordinary Google account path uses a native
+ICS-compatible account-resolution activity. APK assembly and release vital
+lint pass; account login and network location still need handset verification.
 
 CM9's `LocationManagerService` binds the legacy
 `com.google.android.location.NetworkLocationProvider` action and the ICS
-`ILocationProvider` binder. GmsCore 0.3.3 exports only the later v2/v3 location
+`ILocationProvider` binder. GmsCore 0.3.18 exports only the later v2/v3 location
 provider actions, so Kousaka retains its small `KousakaNetworkLocation` CM9
 adapter for `LocationManager.NETWORK_PROVIDER`. GmsCore's integrated provider
 engine is also pointed at BeaconDB for clients using microG's location APIs.
