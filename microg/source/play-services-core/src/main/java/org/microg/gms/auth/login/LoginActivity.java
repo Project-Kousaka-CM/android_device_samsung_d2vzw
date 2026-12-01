@@ -44,7 +44,6 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.webkit.WebViewClientCompat;
 
 import com.google.android.gms.R;
 
@@ -128,7 +127,8 @@ public class LoginActivity extends AssistantActivity {
         webView.addJavascriptInterface(new JsBridge(), "mm");
         authContent = (ViewGroup) findViewById(R.id.auth_content);
         ((ViewGroup) findViewById(R.id.auth_root)).addView(webView);
-        webView.setWebViewClient(new WebViewClientCompat() {
+        // Keep the callbacks on the platform API available on Android 4.0.4.
+        webView.setWebViewClient(new android.webkit.WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 Log.d(TAG, "shouldOverrideUrlLoading: url: " + url);
@@ -269,6 +269,8 @@ public class LoginActivity extends AssistantActivity {
         }
         webView.setLayoutParams(new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
         webView.setBackgroundColor(Color.TRANSPARENT);
         prepareWebViewSettings(context, webView.getSettings());
         return webView;
@@ -283,8 +285,9 @@ public class LoginActivity extends AssistantActivity {
         settings.setSaveFormData(false);
         settings.setAllowFileAccess(false);
         settings.setDatabaseEnabled(false);
-        settings.setNeedInitialFocus(false);
-        settings.setUseWideViewPort(false);
+        settings.setDomStorageEnabled(true);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
     }

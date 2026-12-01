@@ -26,6 +26,11 @@ Kousaka modifications in the device-tree history:
   Nearby Exposure Notification cleanup receiver otherwise tries to open its
   database at boot and crashes on API 15. The receiver now returns before
   starting that unsupported maintenance path.
+- `microg: improve account login WebView compatibility on ICS`: use the
+  platform `WebViewClient` callbacks supported by API 15, enable DOM storage
+  and viewport metadata for Google's current sign-in page, and restore touch
+  focus behavior. This is a compatibility attempt; successful sign-in still
+  needs on-device verification.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
