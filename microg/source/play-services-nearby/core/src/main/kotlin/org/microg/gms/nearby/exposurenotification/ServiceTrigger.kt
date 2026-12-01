@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import org.microg.gms.common.ForegroundServiceContext
 
@@ -16,6 +17,9 @@ class ServiceTrigger : BroadcastReceiver() {
     @SuppressLint("UnsafeProtectedBroadcastReceiver")
     override fun onReceive(context: Context, intent: Intent?) {
         Log.d(TAG, "ServiceTrigger: $intent")
+        // Exposure Notification APIs and their database require Android 5.0+.
+        // Do not start their boot-time maintenance job on an ICS ROM.
+        if (Build.VERSION.SDK_INT < 21) return
         val serviceContext = ForegroundServiceContext(context)
         if (ScannerService.isNeeded(context)) {
             Log.d(TAG, "Trigger ${ScannerService::class.java}")

@@ -18,7 +18,9 @@ The first device run exposed an OkHttp 5.3.2 startup crash on API 15. Its
 Android platform registry now falls back to OkHttp's common socket/TLS platform
 below API 21. The adapter patch is pinned under
 `source/compat/okhttp-android-ics/` and selected through the local Maven
-repository in the GmsCore source tree.
+repository in the GmsCore source tree. The API-21-only Nearby Exposure
+Notification boot cleanup is also skipped on ICS to avoid its unsupported
+database call.
 
 Lowering minSdk does not make every feature in modern GmsCore functional on
 Android 4.0.4. Full lint reports 21 API findings in newer optional Wallet,

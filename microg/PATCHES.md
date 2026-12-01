@@ -22,6 +22,10 @@ Kousaka modifications in the device-tree history:
   `PlatformRegistry` throws before GmsCore can start on API 15. Substitute a
   pinned Kousaka AAR that selects OkHttp's common socket/TLS platform below
   API 21 while retaining upstream Android platform selection on newer systems.
+- `microg: skip Exposure Notification maintenance on ICS`: the API-21-only
+  Nearby Exposure Notification cleanup receiver otherwise tries to open its
+  database at boot and crashes on API 15. The receiver now returns before
+  starting that unsupported maintenance path.
 
 The CM9 system-provider adapter is maintained separately under
 `microg/networklocation/` because upstream GmsCore v0.3.18 exports only the
