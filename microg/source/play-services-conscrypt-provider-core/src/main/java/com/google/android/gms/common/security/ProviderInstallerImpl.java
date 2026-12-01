@@ -38,6 +38,7 @@ import java.util.zip.ZipFile;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 
+import static android.os.Build.VERSION.SDK_INT;
 import static com.google.android.gms.security.ProviderInstaller.PROVIDER_NAME;
 
 @Keep
@@ -58,7 +59,7 @@ public class ProviderInstallerImpl {
         } catch (Exception e) {
 
         }
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (SDK_INT >= 29) {
             return context.getOpPackageName();
         }
         Context applicationContext = context.getApplicationContext();

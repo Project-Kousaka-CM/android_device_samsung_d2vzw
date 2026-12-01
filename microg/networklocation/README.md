@@ -1,14 +1,18 @@
 # Kousaka network location provider
 
 CM9's shared d2-common overlay configures the framework to bind the action
-`com.google.android.location.NetworkLocationProvider`. Its `ILocationProvider`
-interface predates the service interface used by current Android releases.
-Current GmsCore (upstream v0.3.18.252432, commit
-`f686900c68aa84d1605b52304f6615f3593c6f50`) builds with API 35, but declares
-minSdk 19 and exposes only the newer location-provider service actions. Lowering
-its minSdk to 14 fails manifest merging because `androidx.webkit:webkit:1.10.0`
-requires API 19. The current source therefore cannot simply replace the existing
-ICS-compatible GmsCore APK.
+`com.google.android.location.NetworkLocationProvider` and expects Android 4.0's
+`ILocationProvider` binder interface. GmsCore v0.2.28 and v0.2.29 still declare
+minSdk 14, but their system-provider service exports only the Android v2/v3
+provider actions; it cannot be bound directly by CM9. Starting at v0.3.2,
+GmsCore declares minSdk 19, and current revisions also require newer AndroidX
+APIs. The ROM therefore uses GmsCore v0.2.29 for its API-14-compatible Google
+services implementation and this companion as the actual ICS system network
+provider.
+
+GmsCore's 0.2.29 bundled online service still uses Mozilla's retired Ichnaea
+endpoint. This provider instead calls BeaconDB's compatible API at
+`https://api.beacondb.net/v1/geolocate`.
 
 This companion system app implements the CM9 provider interface using the
 framework's `com.android.location.provider` library. It scans nearby Wi-Fi

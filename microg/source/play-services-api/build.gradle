@@ -17,8 +17,14 @@
 apply plugin: 'com.android.library'
 
 android {
+    namespace "org.microg.gms.api"
+
     compileSdkVersion androidCompileSdk
     buildToolsVersion "$androidBuildVersionTools"
+
+    buildFeatures {
+        aidl = true
+    }
 
     defaultConfig {
         versionName version
@@ -34,4 +40,5 @@ android {
 
 dependencies {
     api project(':play-services-base')
+    api project(':play-services-phenotype')
 }

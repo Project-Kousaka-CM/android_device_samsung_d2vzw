@@ -8,8 +8,9 @@ package org.microg.gms.fido.core.transport.screenlock
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
@@ -20,6 +21,7 @@ import java.security.cert.Certificate
 import java.security.spec.ECGenParameterSpec
 import kotlin.random.Random
 
+@RequiresApi(23)
 class ScreenLockCredentialStore(val context: Context) {
     private val keyStore by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
 
@@ -38,7 +40,7 @@ class ScreenLockCredentialStore(val context: Context) {
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setUserAuthenticationRequired(true)
-        if (Build.VERSION.SDK_INT >= 24) builder.setAttestationChallenge(challenge)
+        if (SDK_INT >= 24) builder.setAttestationChallenge(challenge)
         generator.initialize(builder.build())
         generator.generateKeyPair()
         return keyId
@@ -51,10 +53,15 @@ class ScreenLockCredentialStore(val context: Context) {
         keyStore.getCertificateChain(getAlias(rpId, keyId))
 
     fun getSignature(rpId: String, keyId: ByteArray): Signature? {
-        val privateKey = getPrivateKey(rpId, keyId) ?: return null
-        val signature = Signature.getInstance("SHA256withECDSA")
-        signature.initSign(privateKey)
-        return signature
+        try {
+            val privateKey = getPrivateKey(rpId, keyId) ?: return null
+            val signature = Signature.getInstance("SHA256withECDSA")
+            signature.initSign(privateKey)
+            return signature
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            keyStore.deleteEntry(getAlias(rpId, keyId))
+            throw e
+        }
     }
 
     fun containsKey(rpId: String, keyId: ByteArray): Boolean = keyStore.containsAlias(getAlias(rpId, keyId))

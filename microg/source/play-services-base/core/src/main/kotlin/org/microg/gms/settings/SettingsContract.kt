@@ -123,11 +123,13 @@ object SettingsContract {
         const val ENABLED = "droidguard_enabled"
         const val MODE = "droidguard_mode"
         const val NETWORK_SERVER_URL = "droidguard_network_server_url"
+        const val FORCE_LOCAL_DISABLED = "droidguard_force_local_disabled"
 
         val PROJECTION = arrayOf(
             ENABLED,
             MODE,
-            NETWORK_SERVER_URL
+            NETWORK_SERVER_URL,
+            FORCE_LOCAL_DISABLED,
         )
     }
 
@@ -145,6 +147,28 @@ object SettingsContract {
         )
     }
 
+    object Location {
+        private const val id = "location"
+        fun getContentUri(context: Context) = Uri.withAppendedPath(getAuthorityUri(context), id)
+        fun getContentType(context: Context) = "vnd.android.cursor.item/vnd.${getAuthority(context)}.$id"
+
+        const val WIFI_MLS = "location_wifi_mls"
+        const val WIFI_MOVING = "location_wifi_moving"
+        const val WIFI_LEARNING = "location_wifi_learning"
+        const val CELL_MLS = "location_cell_mls"
+        const val CELL_LEARNING = "location_cell_learning"
+        const val GEOCODER_NOMINATIM = "location_geocoder_nominatim"
+
+        val PROJECTION = arrayOf(
+            WIFI_MLS,
+            WIFI_MOVING,
+            WIFI_LEARNING,
+            CELL_MLS,
+            CELL_LEARNING,
+            GEOCODER_NOMINATIM,
+        )
+    }
+
     private fun <T> withoutCallingIdentity(f: () -> T): T {
         val identity = Binder.clearCallingIdentity()
         try {
@@ -156,10 +180,13 @@ object SettingsContract {
 
     @JvmStatic
     fun <T> getSettings(context: Context, uri: Uri, projection: Array<out String>?, f: (Cursor) -> T): T = withoutCallingIdentity {
-        context.contentResolver.query(uri, projection, null, null, null).use { c ->
+        val c = context.contentResolver.query(uri, projection, null, null, null)
+        try {
             require(c != null) { "Cursor for query $uri ${projection?.toList()} was null" }
             if (!c.moveToFirst()) error("Cursor for query $uri ${projection?.toList()} was empty")
             f.invoke(c)
+        } finally {
+            c?.close()
         }
     }
 
