@@ -73,9 +73,13 @@ public class NetworkLocationProviderService extends android.app.Service {
         private final Runnable scanRunnable = new Runnable() {
             public void run() {
                 if (!enabled || !tracking) return;
+                boolean scanStarted = false;
                 if (wifi != null && wifi.isWifiEnabled()) {
-                    wifi.startScan();
+                    scanStarted = wifi.startScan();
                 }
+                // A disabled Wi-Fi radio cannot produce a scan-results broadcast. Still
+                // query cell-only observations so CDMA network location keeps working.
+                if (!scanStarted) requestLocation();
                 handler.postDelayed(this, Math.max(60000L, minTime));
             }
         };
@@ -142,7 +146,7 @@ public class NetworkLocationProviderService extends android.app.Service {
 
         public void onUpdateNetworkState(int state, NetworkInfo info) {
             if (state == android.location.LocationProvider.AVAILABLE && enabled && tracking && wifi != null && wifi.isWifiEnabled()) {
-                wifi.startScan();
+                if (!wifi.startScan()) requestLocation();
             }
         }
 
@@ -159,7 +163,8 @@ public class NetworkLocationProviderService extends android.app.Service {
         private void requestLocation() {
             final JSONArray accessPoints = new JSONArray();
             try {
-                List<ScanResult> results = wifi == null ? null : wifi.getScanResults();
+                List<ScanResult> results = wifi == null || !wifi.isWifiEnabled()
+                        ? null : wifi.getScanResults();
                 if (results != null) {
                     Set<String> seen = new HashSet<String>();
                     for (ScanResult result : results) {

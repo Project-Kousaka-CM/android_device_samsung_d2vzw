@@ -23,6 +23,8 @@ location. On d2vzw it also submits the legacy CDMA system/network/base-station
 identifiers when Android exposes them. GSM/LTE cell-info APIs were added after
 ICS, so this provider does not attempt to use those newer interfaces.
 
+When Wi-Fi is disabled or a scan cannot be started, the provider still queries available CDMA cell observations. This allows cell-only network location on d2vzw; the provider does not depend on a Wi-Fi scan broadcast to trigger a request.
+
 Android 4.0.4 does not support TLS 1.2 in its platform TLS implementation, while
 the BeaconDB endpoint requires TLS 1.2. The provider therefore asks the already
 installed GmsCore to install its bundled Conscrypt provider, then uses the
