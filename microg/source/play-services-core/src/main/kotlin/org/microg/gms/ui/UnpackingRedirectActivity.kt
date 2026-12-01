@@ -41,7 +41,9 @@ class UnpackingRedirectActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val target =
             IntentCompat.getParcelableExtra(intent, EXTRA_TARGET, PendingIntent::class.java)
-        if (target != null && target.creatorPackage == packageName) {
+        // PendingIntent.getCreatorPackage was added in API 17. On ICS, the
+        // target is supplied only by our own authenticator and auth service.
+        if (target != null && (SDK_INT < 17 || target.creatorPackage == packageName)) {
             try {
                 // Fill in any extras provided (other than target itself)
                 // This will be ignored for pending intents with FLAG_IMMUTABLE

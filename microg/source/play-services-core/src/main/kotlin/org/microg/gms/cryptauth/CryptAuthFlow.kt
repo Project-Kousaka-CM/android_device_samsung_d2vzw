@@ -147,7 +147,9 @@ fun Context.isLockscreenConfigured(): Boolean {
     val service: KeyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
     return if (android.os.Build.VERSION.SDK_INT >= 23) {
         service.isDeviceSecure
-    } else {
+    } else if (android.os.Build.VERSION.SDK_INT >= 16) {
         service.isKeyguardSecure
+    } else {
+        false
     }
 }
