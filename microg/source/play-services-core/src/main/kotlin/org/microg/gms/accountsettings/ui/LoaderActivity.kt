@@ -6,13 +6,13 @@
 package org.microg.gms.accountsettings.ui
 
 import android.accounts.AccountManager
-import android.app.Activity
 import android.content.Intent
 import android.content.Intent.*
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.gms.locationsharingreporter.service.settings.LocationSharingSettingsActivity
 import org.microg.gms.auth.AuthConstants.DEFAULT_ACCOUNT_TYPE
 import org.microg.gms.common.PackageUtils
 import org.microg.tools.AccountPickerActivity
@@ -36,36 +36,40 @@ class LoaderActivity : AppCompatActivity() {
 
     private fun launchFallback() {
         val fallbackUrl = intent?.getStringExtra(EXTRA_FALLBACK_URL)
-
         if (fallbackUrl == null) {
             Log.d(TAG, "No fallback")
             finishResult(RESULT_CANCELED)
-        } else if (fallbackUrl in ALLOWED_FALLBACK_PREFIXES) {
+            return
+        }
+
+        val fallbackUrlNotAllowed = ALLOWED_FALLBACK_PREFIXES.none { fallbackUrl.startsWith(it) }
+        if (fallbackUrlNotAllowed) {
             // TODO: Error screen?
             Log.d(TAG, "Illegal fallback url")
             finishResult(RESULT_CANCELED)
-        } else {
-            val fallbackAuth = intent?.getBooleanExtra(EXTRA_FALLBACK_AUTH, false) ?: false
-            val uri = if (fallbackAuth) {
-                val builder = ACCOUNT_CHOOSER_URI.buildUpon().appendQueryParameter(QUERY_PARAM_CONTINUE, fallbackUrl)
-                val accountName = intent?.getStringExtra(EXTRA_ACCOUNT_NAME)
-                if (!accountName.isNullOrBlank()) {
-                    builder.appendQueryParameter(QUERY_PARAM_EMAIL, accountName)
-                }
-                val lang = Uri.parse(fallbackUrl).getQueryParameter(QUERY_PARAM_LANG)
-                if (lang != null) {
-                    builder.appendQueryParameter(QUERY_PARAM_LANG, lang)
-                }
-                builder.build()
-            } else {
-                Uri.parse(fallbackUrl)
-            }
-            Log.d(TAG, "Opening fallback $fallbackUrl")
-            // noinspection UnsafeImplicitIntentLaunch
-            val intent = Intent(ACTION_VIEW, uri).apply { addCategory(CATEGORY_BROWSABLE) }
-            startActivity(intent)
-            finishResult(RESULT_OK)
+            return
         }
+
+        val fallbackAuth = intent?.getBooleanExtra(EXTRA_FALLBACK_AUTH, false) ?: false
+        val uri = if (fallbackAuth) {
+            val builder = ACCOUNT_CHOOSER_URI.buildUpon().appendQueryParameter(QUERY_PARAM_CONTINUE, fallbackUrl)
+            val accountName = intent?.getStringExtra(EXTRA_ACCOUNT_NAME)
+            if (!accountName.isNullOrBlank()) {
+                builder.appendQueryParameter(QUERY_PARAM_EMAIL, accountName)
+            }
+            val lang = Uri.parse(fallbackUrl).getQueryParameter(QUERY_PARAM_LANG)
+            if (lang != null) {
+                builder.appendQueryParameter(QUERY_PARAM_LANG, lang)
+            }
+            builder.build()
+        } else {
+            Uri.parse(fallbackUrl)
+        }
+        Log.d(TAG, "Opening fallback $fallbackUrl")
+        // noinspection UnsafeImplicitIntentLaunch
+        val intent = Intent(ACTION_VIEW, uri).apply { addCategory(CATEGORY_BROWSABLE) }
+        startActivity(intent)
+        finishResult(RESULT_OK)
     }
 
     private fun launchMain() {
@@ -152,7 +156,18 @@ class LoaderActivity : AppCompatActivity() {
         if (!isMainAllowed) {
             launchFallback()
         } else if (!isFinishing && !isChangingConfigurations){
-            launchMain()
+            if (intent.action == ACTION_LOCATION_SHARING) {
+                val intent = Intent(this, LocationSharingSettingsActivity::class.java).apply {
+                    addFlags(FLAG_ACTIVITY_FORWARD_RESULT)
+                    putExtras(intent)
+                }
+                startActivity(intent)
+                if (!isFinishing && !isChangingConfigurations) {
+                    finishResult(RESULT_OK)
+                }
+            } else {
+                launchMain()
+            }
         }
     }
 

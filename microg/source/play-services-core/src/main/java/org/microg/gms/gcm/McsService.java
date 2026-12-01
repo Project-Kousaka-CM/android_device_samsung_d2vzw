@@ -42,11 +42,13 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.core.app.PendingIntentCompat;
 import androidx.legacy.content.WakefulBroadcastReceiver;
 
 import com.squareup.wire.Message;
 
 import org.microg.gms.checkin.LastCheckinInfo;
+import org.microg.gms.common.Constants;
 import org.microg.gms.common.ForegroundServiceContext;
 import org.microg.gms.common.ForegroundServiceInfo;
 import org.microg.gms.common.PackageUtils;
@@ -72,13 +74,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
 
 import okio.ByteString;
 
 import static android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP;
 import static android.os.Build.VERSION.SDK_INT;
 import static org.microg.gms.common.PackageUtils.warnIfNotPersistentProcess;
+import static org.microg.gms.gcm.ExtensionsKt.ACTION_GCM_CONNECTED;
 import static org.microg.gms.gcm.GcmConstants.*;
 import static org.microg.gms.gcm.McsConstants.*;
 
@@ -174,7 +181,7 @@ public class McsService extends Service implements Handler.Callback {
         super.onCreate();
         TriggerReceiver.register(this);
         database = new GcmDatabase(this);
-        heartbeatIntent = PendingIntent.getService(this, 0, new Intent(ACTION_HEARTBEAT, null, this, McsService.class), PendingIntent.FLAG_IMMUTABLE);
+        heartbeatIntent = PendingIntentCompat.getService(this, 0, new Intent(ACTION_HEARTBEAT, null, this, McsService.class), 0, false);
         alarmManager = (AlarmManager) getSystemService(ALARM_SERVICE);
         powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         if (SDK_INT >= 23 && checkSelfPermission("android.permission.CHANGE_DEVICE_IDLE_TEMP_WHITELIST") == PackageManager.PERMISSION_GRANTED) {
@@ -265,7 +272,7 @@ public class McsService extends Service implements Handler.Callback {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(ALARM_SERVICE);
         long delay = getCurrentDelay();
         logd(context, "Scheduling reconnect in " + delay / 1000 + " seconds...");
-        PendingIntent pi = PendingIntent.getBroadcast(context, 1, new Intent(ACTION_RECONNECT, null, context, TriggerReceiver.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent pi = PendingIntentCompat.getBroadcast(context, 1, new Intent(ACTION_RECONNECT, null, context, TriggerReceiver.class), 0, false);
         if (SDK_INT >= 23) {
             alarmManager.setExactAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, pi);
         } else {
@@ -367,9 +374,8 @@ public class McsService extends Service implements Handler.Callback {
                 ttl = maxTtl;
             }
         } catch (NumberFormatException e) {
-            // TODO: error TtlUnsupported
             Log.w(TAG, e);
-            return;
+            ttl = maxTtl;
         }
 
         String to = intent.getStringExtra(EXTRA_SEND_TO);
@@ -422,12 +428,30 @@ public class McsService extends Service implements Handler.Callback {
                     .to(to)
                     .category(packageName)
                     .raw_data(rawData)
+                    .ttl(ttl)
                     .app_data(appData).build();
 
             send(MCS_DATA_MESSAGE_STANZA_TAG, msg);
+            if (messenger != null) {
+                messenger.send(android.os.Message.obtain());
+            }
             database.noteAppMessage(packageName, DataMessageStanza.ADAPTER.encodedSize(msg));
         } catch (Exception e) {
             Log.w(TAG, e);
+        }
+    }
+
+    private void startHandshake(SSLSocket sslSocket) throws Exception {
+        if (SDK_INT >= 24) {
+            SSLParameters params = sslSocket.getSSLParameters();
+            params.setEndpointIdentificationAlgorithm("HTTPS");
+            sslSocket.setSSLParameters(params);
+        }
+        sslSocket.startHandshake();
+        if (SDK_INT < 24) {
+            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(SERVICE_HOST, sslSocket.getSession())) {
+                throw new SSLException("Hostname verification failed for " + SERVICE_HOST);
+            }
         }
     }
 
@@ -438,6 +462,7 @@ public class McsService extends Service implements Handler.Callback {
         Socket socket = new Socket(SERVICE_HOST, port);
         logd(this, "Connected to " + SERVICE_HOST + ":" + port);
         sslSocket = SSLContext.getDefault().getSocketFactory().createSocket(socket, SERVICE_HOST, port, true);
+        startHandshake((SSLSocket) sslSocket);
         logd(this, "Activated SSL with " + SERVICE_HOST + ":" + port);
         inputStream = new McsInputStream(sslSocket.getInputStream(), rootHandler);
         outputStream = new McsOutputStream(sslSocket.getOutputStream(), rootHandler);
@@ -492,10 +517,17 @@ public class McsService extends Service implements Handler.Callback {
             GcmPrefs.clearLastPersistedId(this);
             logd(this, "Logged in");
             reportInetCondition(100);
+            notifyGcmConnected();
             wakeLock.release();
         } else {
             throw new RuntimeException("Could not login: " + loginResponse.error);
         }
+    }
+
+    private void notifyGcmConnected() {
+        Intent intent = new Intent(ACTION_GCM_CONNECTED);
+        intent.setPackage(Constants.GMS_PACKAGE_NAME);
+        sendBroadcast(intent);
     }
 
     private void handleCloudMessage(DataMessageStanza message) {

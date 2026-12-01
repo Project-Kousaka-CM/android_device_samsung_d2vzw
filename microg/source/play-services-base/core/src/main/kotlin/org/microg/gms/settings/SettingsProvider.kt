@@ -9,25 +9,28 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
+import android.content.pm.ApplicationInfo
 import android.content.SharedPreferences
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Build.VERSION.SDK_INT
 import android.preference.PreferenceManager
-import org.microg.gms.base.core.BuildConfig
 import org.microg.gms.common.PackageUtils.warnIfNotMainProcess
 import org.microg.gms.settings.SettingsContract.Auth
 import org.microg.gms.settings.SettingsContract.CheckIn
 import org.microg.gms.settings.SettingsContract.DroidGuard
 import org.microg.gms.settings.SettingsContract.Exposure
+import org.microg.gms.settings.SettingsContract.GameProfile
 import org.microg.gms.settings.SettingsContract.Gcm
 import org.microg.gms.settings.SettingsContract.Location
-import org.microg.gms.settings.SettingsContract.Vending
 import org.microg.gms.settings.SettingsContract.Profile
 import org.microg.gms.settings.SettingsContract.SafetyNet
+import org.microg.gms.settings.SettingsContract.Vending
+import org.microg.gms.settings.SettingsContract.WorkProfile
 import org.microg.gms.settings.SettingsContract.getAuthority
 import java.io.File
+
 
 private const val SETTINGS_PREFIX = "org.microg.gms.settings."
 
@@ -36,6 +39,49 @@ private const val SETTINGS_PREFIX = "org.microg.gms.settings."
  * because it provides safe access from different processes which normal [SharedPreferences] don't.
  */
 class SettingsProvider : ContentProvider() {
+    private fun getFilePreferences(path: String): SharedPreferences? {
+        return try {
+            Context::class.java.getDeclaredMethod(
+                "getSharedPreferences",
+                File::class.java,
+                Int::class.javaPrimitiveType
+            ).invoke(context, File(path), MODE_PRIVATE) as SharedPreferences
+        } catch (ignored: Exception) {
+            null
+        }
+    }
+
+    private fun ApplicationInfo.invokeHiddenBooleanMethod(name: String): Boolean? {
+        return try {
+            ApplicationInfo::class.java.getMethod(name).invoke(this) as Boolean
+        } catch (ignored: Exception) {
+            null
+        }
+    }
+
+    private fun getPartitionDefaultPreferences(partition: String, packageName: String): List<SharedPreferences?> {
+        return listOf(
+            getFilePreferences("/$partition/etc/$packageName/settings.xml"),
+            getFilePreferences("/$partition/etc/microg.xml")
+        )
+    }
+
+    private fun gatherDefaultPreferences(): List<SharedPreferences?> {
+        val context = context ?: return emptyList()
+        val applicationInfo = context.applicationInfo
+        val isProduct = applicationInfo.invokeHiddenBooleanMethod("isProduct")
+        val isSystemExt = applicationInfo.invokeHiddenBooleanMethod("isSystemExt")
+        // Deprecated shared defaults, retained as the final fallback for compatibility.
+        val systemDefaultPreferences = getFilePreferences("/system/etc/microg.xml")
+        val packagedDefaults = when {
+            isProduct == true ->
+                getPartitionDefaultPreferences("product", context.packageName) + systemDefaultPreferences
+            isSystemExt == true ->
+                getPartitionDefaultPreferences("system_ext", context.packageName) + systemDefaultPreferences
+            else -> getPartitionDefaultPreferences("system", context.packageName)
+        }
+        return packagedDefaults
+    }
 
     private val preferences: SharedPreferences by lazy {
         PreferenceManager.getDefaultSharedPreferences(context)
@@ -46,16 +92,8 @@ class SettingsProvider : ContentProvider() {
     private val unifiedNlpPreferences by lazy {
         context!!.getSharedPreferences("unified_nlp", MODE_PRIVATE)
     }
-    private val systemDefaultPreferences: SharedPreferences? by lazy {
-        try {
-            Context::class.java.getDeclaredMethod(
-                "getSharedPreferences",
-                File::class.java,
-                Int::class.javaPrimitiveType
-            ).invoke(context, File("/system/etc/microg.xml"), MODE_PRIVATE) as SharedPreferences
-        } catch (ignored: Exception) {
-            null
-        }
+    private val packagedDefaultPreferences: List<SharedPreferences?> by lazy {
+        gatherDefaultPreferences()
     }
     private val metaDataPreferences: SharedPreferences by lazy {
         MetaDataPreferences(context!!, SETTINGS_PREFIX)
@@ -71,16 +109,18 @@ class SettingsProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
         sortOrder: String?
-    ): Cursor? = when (uri) {
-        CheckIn.getContentUri(context!!) -> queryCheckIn(projection ?: CheckIn.PROJECTION)
-        Gcm.getContentUri(context!!) -> queryGcm(projection ?: Gcm.PROJECTION)
-        Auth.getContentUri(context!!) -> queryAuth(projection ?: Auth.PROJECTION)
-        Exposure.getContentUri(context!!) -> queryExposure(projection ?: Exposure.PROJECTION)
-        SafetyNet.getContentUri(context!!) -> querySafetyNet(projection ?: SafetyNet.PROJECTION)
-        DroidGuard.getContentUri(context!!) -> queryDroidGuard(projection ?: DroidGuard.PROJECTION)
-        Profile.getContentUri(context!!) -> queryProfile(projection ?: Profile.PROJECTION)
-        Location.getContentUri(context!!) -> queryLocation(projection ?: Location.PROJECTION)
-        Vending.getContentUri(context!!) -> queryVending(projection ?: Vending.PROJECTION)
+    ): Cursor? = when (uri.pathSegments.last()) {
+        CheckIn.ID -> queryCheckIn(projection ?: CheckIn.PROJECTION)
+        Gcm.ID -> queryGcm(projection ?: Gcm.PROJECTION)
+        Auth.ID -> queryAuth(projection ?: Auth.PROJECTION)
+        Exposure.ID -> queryExposure(projection ?: Exposure.PROJECTION)
+        SafetyNet.ID -> querySafetyNet(projection ?: SafetyNet.PROJECTION)
+        DroidGuard.ID -> queryDroidGuard(projection ?: DroidGuard.PROJECTION)
+        Profile.ID -> queryProfile(projection ?: Profile.PROJECTION)
+        Location.ID -> queryLocation(projection ?: Location.PROJECTION)
+        Vending.ID -> queryVending(projection ?: Vending.PROJECTION)
+        WorkProfile.ID -> queryWorkProfile(projection ?: WorkProfile.PROJECTION)
+        GameProfile.ID -> queryGameProfile(projection ?: GameProfile.PROJECTION)
         else -> null
     }
 
@@ -92,16 +132,18 @@ class SettingsProvider : ContentProvider() {
     ): Int {
         warnIfNotMainProcess(context, this.javaClass)
         if (values == null) return 0
-        when (uri) {
-            CheckIn.getContentUri(context!!) -> updateCheckIn(values)
-            Gcm.getContentUri(context!!) -> updateGcm(values)
-            Auth.getContentUri(context!!) -> updateAuth(values)
-            Exposure.getContentUri(context!!) -> updateExposure(values)
-            SafetyNet.getContentUri(context!!) -> updateSafetyNet(values)
-            DroidGuard.getContentUri(context!!) -> updateDroidGuard(values)
-            Profile.getContentUri(context!!) -> updateProfile(values)
-            Location.getContentUri(context!!) -> updateLocation(values)
-            Vending.getContentUri(context!!) -> updateVending(values)
+        when (uri.pathSegments.last()) {
+            CheckIn.ID -> updateCheckIn(values)
+            Gcm.ID -> updateGcm(values)
+            Auth.ID -> updateAuth(values)
+            Exposure.ID -> updateExposure(values)
+            SafetyNet.ID -> updateSafetyNet(values)
+            DroidGuard.ID -> updateDroidGuard(values)
+            Profile.ID -> updateProfile(values)
+            Location.ID -> updateLocation(values)
+            Vending.ID -> updateVending(values)
+            WorkProfile.ID -> updateWorkProfile(values)
+            GameProfile.ID -> updateGameProfile(values)
             else -> return 0
         }
         return 1
@@ -205,6 +247,8 @@ class SettingsProvider : ContentProvider() {
             Auth.VISIBLE -> getSettingsBoolean(key, false)
             Auth.INCLUDE_ANDROID_ID -> getSettingsBoolean(key, true)
             Auth.STRIP_DEVICE_NAME -> getSettingsBoolean(key, false)
+            Auth.TWO_STEP_VERIFICATION -> getSettingsBoolean(key, false)
+            Auth.FIND_DEVICES -> getSettingsBoolean(key, false)
             else -> throw IllegalArgumentException("Unknown key: $key")
         }
     }
@@ -218,6 +262,8 @@ class SettingsProvider : ContentProvider() {
                 Auth.VISIBLE -> editor.putBoolean(key, value as Boolean)
                 Auth.INCLUDE_ANDROID_ID -> editor.putBoolean(key, value as Boolean)
                 Auth.STRIP_DEVICE_NAME -> editor.putBoolean(key, value as Boolean)
+                Auth.TWO_STEP_VERIFICATION -> editor.putBoolean(key, value as Boolean)
+                Auth.FIND_DEVICES -> editor.putBoolean(key, value as Boolean)
                 else -> throw IllegalArgumentException("Unknown key: $key")
             }
         }
@@ -269,7 +315,8 @@ class SettingsProvider : ContentProvider() {
             DroidGuard.ENABLED -> getSettingsBoolean(key, false)
             DroidGuard.MODE -> getSettingsString(key)
             DroidGuard.NETWORK_SERVER_URL -> getSettingsString(key)
-            DroidGuard.FORCE_LOCAL_DISABLED -> systemDefaultPreferences?.getBoolean(key, false) ?: false
+            DroidGuard.FORCE_LOCAL_DISABLED -> packagedDefaultPreferences.getBoolean(key, false)
+            DroidGuard.HARDWARE_ATTESTATION_BLOCKED -> getSettingsBoolean(key, true)
             else -> throw IllegalArgumentException("Unknown key: $key")
         }
     }
@@ -282,6 +329,7 @@ class SettingsProvider : ContentProvider() {
                 DroidGuard.ENABLED -> editor.putBoolean(key, value as Boolean)
                 DroidGuard.MODE -> editor.putString(key, value as String)
                 DroidGuard.NETWORK_SERVER_URL -> editor.putString(key, value as String)
+                DroidGuard.HARDWARE_ATTESTATION_BLOCKED -> editor.putBoolean(key, value as Boolean)
                 else -> throw IllegalArgumentException("Unknown key: $key")
             }
         }
@@ -321,6 +369,9 @@ class SettingsProvider : ContentProvider() {
             Location.GEOCODER_NOMINATIM -> getSettingsBoolean(key, hasUnifiedNlpGeocoderBackend("org.microg.nlp.backend.nominatim") )
             Location.ICHNAEA_ENDPOINT -> getSettingsString(key, null)
             Location.ONLINE_SOURCE -> getSettingsString(key, null)
+            Location.ICHNAEA_CONTRIBUTE -> getSettingsBoolean(key, false)
+            Location.MAPS_TIMELINE -> getSettingsBoolean(key, false)
+            Location.MAPS_TIMELINE_UPLOAD -> getSettingsBoolean(key, false)
             else -> throw IllegalArgumentException("Unknown key: $key")
         }
     }
@@ -341,6 +392,9 @@ class SettingsProvider : ContentProvider() {
                 Location.GEOCODER_NOMINATIM -> editor.putBoolean(key, value as Boolean)
                 Location.ICHNAEA_ENDPOINT -> (value as String).let { if (it.isBlank()) editor.remove(key) else editor.putString(key, it) }
                 Location.ONLINE_SOURCE -> (value as? String?).let { if (it.isNullOrBlank()) editor.remove(key) else editor.putString(key, it) }
+                Location.ICHNAEA_CONTRIBUTE -> editor.putBoolean(key, value as Boolean)
+                Location.MAPS_TIMELINE -> editor.putBoolean(key, value as Boolean)
+                Location.MAPS_TIMELINE_UPLOAD -> editor.putBoolean(key, value as Boolean)
                 else -> throw IllegalArgumentException("Unknown key: $key")
             }
         }
@@ -352,6 +406,12 @@ class SettingsProvider : ContentProvider() {
             Vending.LICENSING -> getSettingsBoolean(key, false)
             Vending.LICENSING_PURCHASE_FREE_APPS -> getSettingsBoolean(key, false)
             Vending.BILLING -> getSettingsBoolean(key, false)
+            Vending.ASSET_DELIVERY -> getSettingsBoolean(key, false)
+            Vending.ASSET_DEVICE_SYNC -> getSettingsBoolean(key, false)
+            Vending.SPLIT_INSTALL -> getSettingsBoolean(key, false)
+            Vending.APPS_INSTALL -> getSettingsBoolean(key, false)
+            Vending.APPS_INSTALLER_LIST -> getSettingsString(key, "")
+            Vending.PLAY_INTEGRITY_APP_LIST -> getSettingsString(key, "")
             else -> throw IllegalArgumentException("Unknown key: $key")
         }
     }
@@ -364,6 +424,52 @@ class SettingsProvider : ContentProvider() {
                 Vending.LICENSING -> editor.putBoolean(key, value as Boolean)
                 Vending.LICENSING_PURCHASE_FREE_APPS -> editor.putBoolean(key, value as Boolean)
                 Vending.BILLING -> editor.putBoolean(key, value as Boolean)
+                Vending.SPLIT_INSTALL -> editor.putBoolean(key, value as Boolean)
+                Vending.ASSET_DELIVERY -> editor.putBoolean(key, value as Boolean)
+                Vending.ASSET_DEVICE_SYNC -> editor.putBoolean(key, value as Boolean)
+                Vending.APPS_INSTALL -> editor.putBoolean(key, value as Boolean)
+                Vending.APPS_INSTALLER_LIST -> editor.putString(key, value as String)
+                Vending.PLAY_INTEGRITY_APP_LIST -> editor.putString(key, value as String)
+                else -> throw IllegalArgumentException("Unknown key: $key")
+            }
+        }
+        editor.apply()
+    }
+
+    private fun queryWorkProfile(p: Array<out String>): Cursor = MatrixCursor(p).addRow(p) { key ->
+        when (key) {
+            WorkProfile.CREATE_WORK_ACCOUNT -> getSettingsBoolean(key, false)
+            else -> throw IllegalArgumentException("Unknown key: $key")
+        }
+    }
+
+    private fun updateWorkProfile(values: ContentValues) {
+        if (values.size() == 0) return
+        val editor = preferences.edit()
+        values.valueSet().forEach { (key, value) ->
+            when (key) {
+                WorkProfile.CREATE_WORK_ACCOUNT -> editor.putBoolean(key, value as Boolean)
+                else -> throw IllegalArgumentException("Unknown key: $key")
+            }
+        }
+        editor.apply()
+    }
+
+    private fun queryGameProfile(p: Array<out String>): Cursor = MatrixCursor(p).addRow(p) { key ->
+        when (key) {
+            GameProfile.ALLOW_CREATE_PLAYER -> getSettingsBoolean(key, false)
+            GameProfile.ALLOW_UPLOAD_GAME_PLAYED -> getSettingsBoolean(key, false)
+            else -> throw IllegalArgumentException("Unknown key: $key")
+        }
+    }
+
+    private fun updateGameProfile(values: ContentValues) {
+        if (values.size() == 0) return
+        val editor = preferences.edit()
+        values.valueSet().forEach { (key, value) ->
+            when (key) {
+                GameProfile.ALLOW_CREATE_PLAYER -> editor.putBoolean(key, value as Boolean)
+                GameProfile.ALLOW_UPLOAD_GAME_PLAYED -> editor.putBoolean(key, value as Boolean)
                 else -> throw IllegalArgumentException("Unknown key: $key")
             }
         }
@@ -392,18 +498,18 @@ class SettingsProvider : ContentProvider() {
     }
 
     /**
-     * Returns the current setting of the given [key]
-     * using the default value from [systemDefaultPreferences] or [def] if not available.
+     * Returns the current setting of the given [key] using user preferences,
+     * packaged defaults, manifest metadata defaults, and finally [def].
      * @return the current setting as [Int], because [ContentProvider] does not support [Boolean].
      */
     private fun getSettingsBoolean(key: String, def: Boolean): Int {
-        return listOf(preferences, systemDefaultPreferences, metaDataPreferences).getBooleanAsInt(key, def)
+        return (listOf(preferences) + packagedDefaultPreferences + metaDataPreferences).getBooleanAsInt(key, def)
     }
 
-    private fun getSettingsString(key: String, def: String? = null): String? = listOf(preferences, systemDefaultPreferences, metaDataPreferences).getString(key, def)
-    private fun getSettingsInt(key: String, def: Int): Int = listOf(preferences, systemDefaultPreferences, metaDataPreferences).getInt(key, def)
-    private fun getSettingsLong(key: String, def: Long): Long = listOf(preferences, systemDefaultPreferences, metaDataPreferences).getLong(key, def)
-    private fun getUnifiedNlpSettingsStringSetCompat(key: String, def: Set<String>): Set<String> = listOf(unifiedNlpPreferences, preferences, systemDefaultPreferences).getStringSetCompat(key, def)
+    private fun getSettingsString(key: String, def: String? = null): String? = (listOf(preferences) + packagedDefaultPreferences + metaDataPreferences).getString(key, def)
+    private fun getSettingsInt(key: String, def: Int): Int = (listOf(preferences) + packagedDefaultPreferences + metaDataPreferences).getInt(key, def)
+    private fun getSettingsLong(key: String, def: Long): Long = (listOf(preferences) + packagedDefaultPreferences + metaDataPreferences).getLong(key, def)
+    private fun getUnifiedNlpSettingsStringSetCompat(key: String, def: Set<String>): Set<String> = (listOf(unifiedNlpPreferences, preferences) + packagedDefaultPreferences).getStringSetCompat(key, def)
 
     private fun SharedPreferences.getStringSetCompat(key: String, def: Set<String>): Set<String> {
         if (SDK_INT >= 11) {

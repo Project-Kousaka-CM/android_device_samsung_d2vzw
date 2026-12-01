@@ -16,20 +16,29 @@
 
 package org.microg.gms.gservices;
 
+import static android.os.Build.VERSION.SDK_INT;
+
+import android.app.admin.DevicePolicyManager;
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Binder;
+import android.os.Process;
 import android.util.Log;
 
+import androidx.core.content.ContextCompat;
+
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
-import static android.os.Build.VERSION.SDK_INT;
+import org.microg.gms.utils.ExtendedPackageInfo;
 
 /**
  * Originally found in Google Services Framework (com.google.android.gsf), this provides a generic
@@ -56,16 +65,74 @@ public class GServicesProvider extends ContentProvider {
         return true;
     }
 
-    private String getCallingPackageName() {
+    private String[] getCallingPackagesCompat() {
         if (SDK_INT >= 19) {
-            return getCallingPackage();
-        } else {
-            return "unknown";
+            String packageName = getCallingPackage();
+            return packageName == null ? new String[0] : new String[]{packageName};
         }
+        String[] packages = getContext().getPackageManager().getPackagesForUid(Binder.getCallingUid());
+        return packages == null ? new String[0] : packages;
+    }
+
+    private boolean callerIsGoogle() {
+        try {
+            PackageManager packageManager = getContext().getPackageManager();
+            for (String packageName : getCallingPackagesCompat()) {
+                if (new ExtendedPackageInfo(packageManager, packageName).isGooglePackage()) return true;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Unable to identify calling package", e);
+        }
+        return false;
+    }
+
+    private boolean callerIsOwner() {
+        if (SDK_INT < 18) return false;
+        try {
+            DevicePolicyManager devicePolicyManager = ContextCompat.getSystemService(getContext(), DevicePolicyManager.class);
+            for (String packageName : getCallingPackagesCompat()) {
+                if (devicePolicyManager.isDeviceOwnerApp(packageName) || (SDK_INT >= 21 && devicePolicyManager.isProfileOwnerApp(packageName))) return true;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Unable to check owner status", e);
+        }
+        return false;
+    }
+
+    /**
+     * Instead of checking if the permissions is granted, we only check if it was requested.
+     * <p>
+     * This is because:
+     * <ul>
+     *     <li>
+     *         this is a permission with protectionLevel normal and requesting should usually
+     *         silently grant it, as Android no longer asks users to confirm install-time
+     *         permissions on installation
+     *     </li>
+     *     <li>
+     *         on some Android versions, requesting a permission that is not declared yet will not
+     *         grant that permission if the declaring app is installed later
+     *     </li>
+     * </ul>
+     */
+    private boolean callerHasReadPermissionRequested() {
+        try {
+            for (String packageName : getCallingPackagesCompat()) {
+                String[] requestedPermissions = getContext().getPackageManager().getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions;
+                if (requestedPermissions != null && Arrays.asList(requestedPermissions).contains("com.google.android.providers.gsf.permission.READ_GSERVICES")) return true;
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+        return false;
     }
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
+        if (Binder.getCallingUid() != Process.myUid() && !callerIsGoogle() && !callerHasReadPermissionRequested()) {
+            Log.w(TAG, "Rejected read access for package " + Arrays.toString(getCallingPackagesCompat()));
+            return null;
+        }
         MatrixCursor cursor = new MatrixCursor(new String[]{"name", "value"});
         if (PREFIX_URI.equals(uri)) {
             for (String prefix : selectionArgs) {
@@ -77,7 +144,9 @@ public class GServicesProvider extends ContentProvider {
                 for (String name : cache.keySet()) {
                     if (name.startsWith(prefix)) {
                         String value = cache.get(name);
-                        cursor.addRow(new String[]{name, value});
+                        if (value != null) {
+                            cursor.addRow(new String[]{name, value});
+                        }
                     }
                 }
             }
@@ -89,6 +158,15 @@ public class GServicesProvider extends ContentProvider {
                 } else {
                     value = databaseHelper.get(name);
                     cache.put(name, value);
+                }
+                if ("android_id".equals(name)) {
+                    // Only Google and device/profile owner can access android_id
+                    if (Binder.getCallingUid() != Process.myUid() && !callerIsGoogle() && !callerIsOwner()) {
+                        Log.w(TAG, "Rejected access to android_id for package " + Arrays.toString(getCallingPackagesCompat()));
+                        value = null;
+                    } else {
+                        Log.d(TAG, "Granted access to android_id for package " + Arrays.toString(getCallingPackagesCompat()));
+                    }
                 }
                 if (value != null) {
                     cursor.addRow(new String[]{name, value});
@@ -116,7 +194,11 @@ public class GServicesProvider extends ContentProvider {
 
     @Override
     public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
-        Log.d(TAG, "update caller=" + getCallingPackageName() + " table=" + uri.getLastPathSegment()
+        if (Binder.getCallingUid() != Process.myUid() && !callerIsGoogle()) {
+            Log.w(TAG, "Rejected write access for package " + Arrays.toString(getCallingPackagesCompat()));
+            return 0;
+        }
+        Log.d(TAG, "update caller=" + getCallingPackage() + " table=" + uri.getLastPathSegment()
                 + " name=" + values.getAsString("name") + " value=" + values.getAsString("value"));
         if (uri.equals(MAIN_URI)) {
             databaseHelper.put("main", values);

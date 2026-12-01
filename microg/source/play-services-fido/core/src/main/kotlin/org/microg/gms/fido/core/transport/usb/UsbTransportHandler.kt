@@ -17,20 +17,18 @@ import android.os.Bundle
 import android.util.Base64
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
+import androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
 import com.google.android.gms.fido.fido2.api.common.*
-import com.upokecenter.cbor.CBORObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import org.microg.gms.fido.core.*
-import org.microg.gms.fido.core.protocol.*
-import org.microg.gms.fido.core.protocol.msgs.*
-import org.microg.gms.fido.core.transport.CtapConnection
+import org.microg.gms.fido.core.transport.AuthenticatorResponseWithUser
+import org.microg.gms.fido.core.transport.Ctap2StatusException
 import org.microg.gms.fido.core.transport.Transport
 import org.microg.gms.fido.core.transport.TransportHandler
 import org.microg.gms.fido.core.transport.TransportHandlerCallback
 import org.microg.gms.fido.core.transport.usb.ctaphid.CtapHidConnection
-import org.microg.gms.fido.core.transport.usb.ctaphid.CtapHidMessageStatusException
 import org.microg.gms.utils.toBase64
 
 @RequiresApi(21)
@@ -84,7 +82,7 @@ class UsbTransportHandler(private val context: Context, callback: TransportHandl
         iface: UsbInterface,
         pinRequested: Boolean,
         pin: String?
-    ): AuthenticatorAttestationResponse {
+    ): AuthenticatorResponseWithUser<AuthenticatorAttestationResponse> {
         return CtapHidConnection(context, device, iface).open {
             register(it, context, options, callerPackage, pinRequested, pin)
         }
@@ -97,7 +95,7 @@ class UsbTransportHandler(private val context: Context, callback: TransportHandl
         iface: UsbInterface,
         pinRequested: Boolean,
         pin: String?
-    ): AuthenticatorAssertionResponse {
+    ): AuthenticatorResponseWithUser<AuthenticatorAssertionResponse> {
         return CtapHidConnection(context, device, iface).open {
             sign(it, context, options, callerPackage, pinRequested, pin)
         }
@@ -112,7 +110,7 @@ class UsbTransportHandler(private val context: Context, callback: TransportHandl
                 deferred.complete(device)
             }
         }
-        context.registerReceiver(receiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED))
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED), RECEIVER_NOT_EXPORTED)
         invokeStatusChanged(TransportHandlerCallback.STATUS_WAITING_FOR_DEVICE)
         val device = deferred.await()
         context.unregisterReceiver(receiver)
@@ -126,7 +124,7 @@ class UsbTransportHandler(private val context: Context, callback: TransportHandl
         iface: UsbInterface,
         pinRequested: Boolean,
         pin: String?
-    ): AuthenticatorResponse {
+    ): AuthenticatorResponseWithUser<*> {
         Log.d(TAG, "Trying to use ${device.productName} for ${options.type}")
         invokeStatusChanged(
             TransportHandlerCallback.STATUS_WAITING_FOR_USER,
@@ -141,7 +139,13 @@ class UsbTransportHandler(private val context: Context, callback: TransportHandl
         }
     }
 
-    override suspend fun start(options: RequestOptions, callerPackage: String, pinRequested: Boolean, pin: String?): AuthenticatorResponse {
+    override suspend fun start(
+        options: RequestOptions,
+        callerPackage: String,
+        pinRequested: Boolean,
+        pin: String?,
+        credentialIdString: String?
+    ): AuthenticatorResponseWithUser<*> {
         for (device in context.usbManager?.deviceList?.values.orEmpty()) {
             val iface = getCtapHidInterface(device) ?: continue
             try {
@@ -152,7 +156,9 @@ class UsbTransportHandler(private val context: Context, callback: TransportHandl
                 throw e
             } catch (e: WrongPinException) {
                 throw e
-            }  catch (e: Exception) {
+            } catch (e: Ctap2StatusException) {
+                throw e
+            } catch (e: Exception) {
                 Log.w(TAG, e)
             }
         }
@@ -163,6 +169,12 @@ class UsbTransportHandler(private val context: Context, callback: TransportHandl
             try {
                 return handle(options, callerPackage, device, iface, pinRequested, pin)
             } catch (e: CancellationException) {
+                throw e
+            } catch (e: MissingPinException) {
+                throw e
+            } catch (e: WrongPinException) {
+                throw e
+            } catch (e: Ctap2StatusException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, e)

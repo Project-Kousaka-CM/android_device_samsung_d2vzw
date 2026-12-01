@@ -6,6 +6,7 @@
 package org.microg.gms.location.network.ichnaea
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.net.Uri
 import android.os.Bundle
@@ -42,27 +43,15 @@ import kotlin.coroutines.suspendCoroutine
 import kotlin.math.min
 
 class IchnaeaServiceClient(private val context: Context) {
-    private val queue = singleInstanceOf {
-        ProviderInstallerImpl.insertProvider(context.applicationContext)
-        Volley.newRequestQueue(context.applicationContext, HurlStack(null, createBeaconDbSocketFactory()))
-    }
-
-    private fun createBeaconDbSocketFactory(): javax.net.ssl.SSLSocketFactory {
-        val certificates = CertificateFactory.getInstance("X.509")
-        val trustStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
-        context.resources.openRawResource(R.raw.isrg_root_x1).use {
-            trustStore.setCertificateEntry("ISRG Root X1", certificates.generateCertificate(it))
-        }
-        val managers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trustStore) }
-        val ssl = SSLContext.getInstance("TLS")
-        ssl.init(null, managers.trustManagers, null)
-        return ssl.socketFactory
-    }
+    private val queue = singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
     private val settings = LocationSettings(context)
     private val omitables = LinkedList<String>()
     private val cache = LruCache<String, Location>(REQUEST_CACHE_SIZE)
     private val start = SystemClock.elapsedRealtime()
 
+    private val hasTelephony by lazy {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+    }
 
     private fun GeolocateRequest.hash(): ByteArray? {
         if (cellTowers.isNullOrEmpty() && (wifiAccessPoints?.size ?: 0) < 3 || bluetoothBeacons?.isNotEmpty() == true) return null
@@ -97,33 +86,30 @@ class IchnaeaServiceClient(private val context: Context) {
 
     suspend fun retrieveMultiWifiLocation(wifis: List<WifiDetails>, rawHandler: ((WifiDetails, Location) -> Unit)? = null): Location? = geoLocate(
         GeolocateRequest(
-            considerIp = wifis.size < 2,
+            considerIp = !hasTelephony,
             wifiAccessPoints = wifis.filter { isRequestable(it) }.map(WifiDetails::toWifiAccessPoint),
-            fallbacks = Fallback(lacf = false, ipf = wifis.size < 2)
+            fallbacks = Fallback(lacf = false, ipf = false)
         ),
         rawWifiHandler = rawHandler
     )?.apply {
         precision = wifis.size.toDouble() / WIFI_BASE_PRECISION_COUNT
     }
 
-    suspend fun retrieveSingleCellLocation(cell: CellDetails, rawHandler: ((CellDetails, Location) -> Unit)? = null): Location? {
-        val request = if (cell.type == CellDetails.Companion.Type.CDMA) {
-            // BeaconDB does not accept CDMA SID/NID/BID records. Ask for its coarse IP estimate.
-            GeolocateRequest(considerIp = true, fallbacks = Fallback(lacf = false, ipf = true))
-        } else {
-            val tower = cell.toCellTower()
-            GeolocateRequest(
-                considerIp = false,
-                radioType = tower.radioType,
-                homeMobileCountryCode = tower.mobileCountryCode,
-                homeMobileNetworkCode = tower.mobileNetworkCode,
-                cellTowers = listOf(tower),
-                fallbacks = Fallback(lacf = true, ipf = false)
+    suspend fun retrieveSingleCellLocation(cell: CellDetails, rawHandler: ((CellDetails, Location) -> Unit)? = null): Location? = geoLocate(
+        GeolocateRequest(
+            considerIp = false,
+            radioType = cell.toCellTower().radioType,
+            homeMobileCountryCode = cell.toCellTower().mobileCountryCode,
+            homeMobileNetworkCode = cell.toCellTower().mobileNetworkCode,
+            cellTowers = listOf(cell.toCellTower()),
+            fallbacks = Fallback(
+                lacf = true,
+                ipf = false
             )
-        }
-        return geoLocate(request, rawCellHandler = rawHandler)?.apply {
-            precision = if (extras?.getString(LOCATION_EXTRA_FALLBACK) != null) CELL_FALLBACK_PRECISION else CELL_DEFAULT_PRECISION
-        }
+        ),
+        rawCellHandler = rawHandler
+    )?.apply {
+        precision = if (extras?.getString(LOCATION_EXTRA_FALLBACK) != null) CELL_FALLBACK_PRECISION else CELL_DEFAULT_PRECISION
     }
 
     private suspend fun geoLocate(

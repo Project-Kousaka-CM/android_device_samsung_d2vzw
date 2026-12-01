@@ -43,7 +43,7 @@
     <string name="permission_service_speechpersonalization_description">Ligeann sé don aip rochtain a fháil ar Aitheantas Urlabhra Pearsantaithe trí aon chuntas Google bainteach.</string>
     <string name="permission_service_wifi_label">Google Wi-Fi</string>
     <string name="permission_service_wifi_description">Ligeann sé don aip rochtain a fháil ar Google Wi-Fi trí aon chuntas Google a bhaineann leis.</string>
-    <string name="permission_service_wise_label">Google Spreadsheets</string>
+    <string name="permission_service_wise_label">Scarbhileoga Google</string>
     <string name="permission_service_wise_description">Ligeann sé don aip rochtain a fháil ar Scarbhileoga Google trí aon chuntas Google a bhaineann leis.</string>
     <string name="permission_service_writely_label">Google Docs</string>
     <string name="permission_service_writely_description">Ligeann sé don aip rochtain a fháil ar Google Docs trí aon chuntas Google a bhaineann leis.</string>
@@ -156,4 +156,6 @@
     <string name="permission_scope_www.googleapis.com_auth_yt_analytics_monetary.readonly">Féach ar thuairiscí airgeadaíochta YouTube Analytics do d’inneachar YouTube</string>
     <string name="permission_scope_www.googleapis.com_auth_yt_analytics.readonly">Féach ar thuairiscí YouTube Analytics do d’inneachar YouTube</string>
     <string name="permission_service_groups2_label">Google Groups</string>
+    <string name="perm_activity_recognition_description">Ligeann sé d’aip nuashonruithe tréimhsiúla ar do leibhéal gníomhaíochta a fháil ó Google, mar shampla, má tá tú ag siúl, ag tiomáint, ag rothaíocht nó ar do stad.</string>
+    <string name="perm_activity_recognition_label">Aitheantas gníomhaíochta</string>
 </resources>

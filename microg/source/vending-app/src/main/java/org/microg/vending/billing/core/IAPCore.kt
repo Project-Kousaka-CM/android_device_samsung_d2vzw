@@ -1,16 +1,30 @@
 package org.microg.vending.billing.core
 
+import android.accounts.AccountManager
+import android.app.KeyguardManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Base64
 import android.util.Log
-import com.android.vending.Timestamp
+import com.android.vending.makeTimestamp
 import org.json.JSONObject
+import org.microg.gms.auth.AuthConstants
+import org.microg.gms.deviceinfo.DeviceEnvInfo
+import org.microg.gms.utils.ExtendedPackageInfo
 import org.microg.gms.utils.toBase64
 import org.microg.vending.billing.proto.*
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 private val skuDetailsCache = IAPCacheManager(2048)
+
+private fun dumpAcquireBase64(marker: String, bytes: ByteArray) {
+    Log.d("IAPCore", "===== $marker raw base64 (${bytes.size} bytes) BEGIN =====")
+    Base64.encodeToString(bytes, 11)
+        .chunked(200)
+        .forEach { Log.d("IAPCore", "[$marker] $it") }
+    Log.d("IAPCore", "===== $marker END =====")
+}
 
 class IAPCore(
     private val context: Context,
@@ -19,7 +33,7 @@ class IAPCore(
     private val authData: AuthData
 ) {
     suspend fun requestAuthProofToken(password: String): String {
-        return HttpClient(context).post(
+        return HttpClient().post(
             GooglePlayApi.URL_AUTH_PROOF_TOKENS,
             headers = HeaderProvider.getBaseHeaders(authData, deviceInfo),
             payload = JSONObject().apply {
@@ -47,41 +61,55 @@ class IAPCore(
             val multiOfferSkuDetailTemp: MutableList<MultiOfferSkuDetail> = mutableListOf()
             params.multiOfferSkuDetail.forEach {
                 multiOfferSkuDetailTemp.add(
-                    when (val value = it.value) {
-                        is Boolean -> {
-                            val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
+                    if (it.key == "SKU_SERIALIZED_DOCID_LIST") {
+                        val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
+                        val skuSerializedDocIdList = SkuSerializedDocIds.Builder()
+                        val docIdList = params.multiOfferSkuDetail["SKU_SERIALIZED_DOCID_LIST"]
+                        if (docIdList != null) {
+                            skuSerializedDocIdList.docIds(docIdList as List<String>)
                             multiOfferSkuDetailBuilder.apply {
                                 key = it.key
-                                bv = value
+                                skuSerializedDocIds = skuSerializedDocIdList.build()
                             }
-                            multiOfferSkuDetailBuilder.build()
                         }
-
-                        is Long -> {
-                            val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                            multiOfferSkuDetailBuilder.apply {
-                                key = it.key
-                                iv = value
+                        multiOfferSkuDetailBuilder.build()
+                    } else {
+                        when (val value = it.value) {
+                            is Boolean -> {
+                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
+                                multiOfferSkuDetailBuilder.apply {
+                                    key = it.key
+                                    bv = value
+                                }
+                                multiOfferSkuDetailBuilder.build()
                             }
-                            multiOfferSkuDetailBuilder.build()
-                        }
 
-                        is Int -> {
-                            val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                            multiOfferSkuDetailBuilder.apply {
-                                key = it.key
-                                iv = value.toLong()
+                            is Long -> {
+                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
+                                multiOfferSkuDetailBuilder.apply {
+                                    key = it.key
+                                    iv = value
+                                }
+                                multiOfferSkuDetailBuilder.build()
                             }
-                            multiOfferSkuDetailBuilder.build()
-                        }
 
-                        else -> {
-                            val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
-                            multiOfferSkuDetailBuilder.apply {
-                                key = it.key
-                                sv = value.toString()
+                            is Int -> {
+                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
+                                multiOfferSkuDetailBuilder.apply {
+                                    key = it.key
+                                    iv = value.toLong()
+                                }
+                                multiOfferSkuDetailBuilder.build()
                             }
-                            multiOfferSkuDetailBuilder.build()
+
+                            else -> {
+                                val multiOfferSkuDetailBuilder = MultiOfferSkuDetail.Builder()
+                                multiOfferSkuDetailBuilder.apply {
+                                    key = it.key
+                                    sv = value.toString()
+                                }
+                                multiOfferSkuDetailBuilder.build()
+                            }
                         }
                     }
                 )
@@ -93,18 +121,18 @@ class IAPCore(
             val requestBody = skuDetailsRequest.encode()
             val cacheEntry = skuDetailsCache.get(requestBody)
             if (cacheEntry != null) {
-                val getSkuDetailsResult = GetSkuDetailsResult.parseFrom(ResponseWrapper.ADAPTER.decode(cacheEntry).payload?.skuDetailsResponse)
+                val getSkuDetailsResult = GetSkuDetailsResult.parseFrom(GoogleApiResponse.ADAPTER.decode(cacheEntry).payload?.skuDetailsResponse)
                 if (getSkuDetailsResult.skuDetailsList != null && getSkuDetailsResult.skuDetailsList.isNotEmpty()) {
                     Log.d("IAPCore", "getSkuDetails from cache ")
                     return getSkuDetailsResult
                 }
             }
             Log.d("IAPCore", "getSkuDetails: ")
-            val response = HttpClient(context).post(
+            val response = HttpClient().post(
                 GooglePlayApi.URL_SKU_DETAILS,
                 headers = HeaderProvider.getDefaultHeaders(authData, deviceInfo),
                 payload = skuDetailsRequest,
-                adapter = ResponseWrapper.ADAPTER
+                adapter = GoogleApiResponse.ADAPTER
             )
             skuDetailsCache.put(requestBody, response.encode())
             GetSkuDetailsResult.parseFrom(response.payload?.skuDetailsResponse)
@@ -117,6 +145,14 @@ class IAPCore(
         val theme = 2
 
         val skuPackageName = params.buyFlowParams.skuParams["skuPackageName"] ?: clientInfo.pkgName
+        val extendedPackageInfo = ExtendedPackageInfo(context, skuPackageName as String)
+        val derivedApkId = runCatching {
+            context.packageManager
+                .getApplicationInfo(skuPackageName, PackageManager.GET_META_DATA)
+                .metaData
+                ?.getInt("com.android.vending.derived.apk.id", 0)
+                ?.takeIf { it != 0 }
+        }.getOrNull()
         val docId = if (params.buyFlowParams.skuSerializedDockIdList?.isNotEmpty() == true) {
             val sDocIdBytes = Base64.decode(params.buyFlowParams.skuSerializedDockIdList[0], Base64.URL_SAFE + Base64.NO_WRAP)
             DocId.ADAPTER.decode(sDocIdBytes)
@@ -150,8 +186,8 @@ class IAPCore(
                 this.skuParamList = mapToSkuParamList(params.buyFlowParams.skuParams)
                 this.unknown8 = 1
                 this.installerPackage = deviceInfo.gpPkgName
-                this.unknown10 = false
-                this.unknown11 = false
+                this.unknown10 = 0
+                this.unknown11 = 1
                 this.unknown15 = UnkMessage1.Builder().apply {
                     this.unknown1 = UnkMessage2.Builder().apply {
                         this.unknown1 = 1
@@ -160,16 +196,45 @@ class IAPCore(
                 this.versionCode1 = this@IAPCore.clientInfo.versionCode
                 if (params.buyFlowParams.oldSkuPurchaseToken?.isNotBlank() == true)
                     this.oldSkuPurchaseToken = params.buyFlowParams.oldSkuPurchaseToken
-                if (params.buyFlowParams.oldSkuPurchaseId?.isNotBlank() == true)
+                if (params.buyFlowParams.oldSkuPurchaseId?.isNotBlank() == true) {
+                    this.oldSkuPurchaseToken = null
                     this.oldSkuPurchaseId = params.buyFlowParams.oldSkuPurchaseId
+                }
+                if (derivedApkId != null) {
+                    this.derivedApkId = DerivedApkId.Builder().apply {
+                        this.derivedId = derivedApkId
+                    }.build()
+                } else {
+                    this.derivedApkIdAbsent = DerivedApkIdAbsent.Builder().build()
+                }
+                this.skuPackageSignatureSha256 = extendedPackageInfo.firstCertificateSha256?.toBase64(11)
+                this.secondaryAccount = AccountNameMessage.Builder().apply {
+                    this.accountName = params.buyFlowParams.accountName
+                }.build()
             }.build()
             this.clientTokenB64 =
                 createClientToken(this@IAPCore.deviceInfo, this@IAPCore.authData)
             this.deviceAuthInfo = DeviceAuthInfo.Builder().apply {
                 this.canAuthenticate = true
+                this.isBiometricStrong = true
+                this.fingerprintValid = true
+                this.desiredAuthMethod = 0
                 this.unknown5 = 1
+                this.lastGaiaAuthTimestamp = System.currentTimeMillis()
                 this.unknown9 = true
                 this.authFrequency = authFrequency
+                this.authParams = mutableMapOf<String, String>().apply {
+                    put("prc", "true")
+                    put("adca", "true")
+                    val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                    if (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            km.isDeviceSecure
+                        } else {
+                            false
+                        }
+                    ) put("dle", "true")
+                }
+                this.unknown20 = false
                 this.itemColor = ItemColor.Builder().apply {
                     this.androidAppsColor = -16735885
                     this.booksColor = -11488012
@@ -177,11 +242,16 @@ class IAPCore(
                     this.moviesColor = -52375
                     this.newsStandColor = -7686920
                 }.build()
+                this.verificationMethodSelectionMode = 2
+                this.allowedGoogleAccounts = AccountManager.get(context).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)
+                    .map { account ->
+                        AccountNameMessage.Builder().accountName(account.name).build()
+                    }
+                this.isAccessibilityServiceEnabled = false
+                this.isAccessibilityEnabledInConfig = false
+                this.hasSeenPurchaseSessionAuthRequirementPrompt = false
+                this.isAuthRationalizationFinished = true
             }.build()
-            this.unknown12 = UnkMessage5.Builder().apply {
-                this.unknown1 = 9
-            }.build()
-            this.deviceIDBase64 = deviceInfo.deviceId
             this.newAcquireCacheKey = getAcquireCacheKey(
                 this@IAPCore.deviceInfo,
                 this@IAPCore.authData.email,
@@ -202,11 +272,7 @@ class IAPCore(
             )
             this.nonce = createNonce()
             this.theme = theme
-            this.ts = Timestamp.Builder().apply {
-                val ts = System.currentTimeMillis()
-                this.seconds = TimeUnit.MILLISECONDS.toSeconds(ts)
-                this.nanos = ((ts + TimeUnit.HOURS.toMillis(1L)) % 1000L * 1000000L).toInt()
-            }.build()
+            this.createTimestamp = makeTimestamp(System.currentTimeMillis())
         }.build()
     }
 
@@ -229,26 +295,34 @@ class IAPCore(
                     val authTokensTemp = mutableMapOf<String, String>()
                     params.authToken?.let {
                         authTokensTemp["rpt"] = it
-
                     }
+                    params.integratorCallbackData?.let {
+                        authTokensTemp["imeicd"] = it
+                    }
+                    authTokensTemp["spei"] = "false"
                     this.authTokens = authTokensTemp
-                    this.ts = Timestamp.Builder().apply {
-                        val ts = System.currentTimeMillis()
-                        this.seconds = TimeUnit.MILLISECONDS.toSeconds(ts)
-                        this.nanos = ((ts + TimeUnit.HOURS.toMillis(1L)) % 1000L * 1000000L).toInt()
-                    }.build()
+                    params.securePayload?.let {
+                        this.securePayload = it
+                    }
                 }.build()
             }
+
+        dumpAcquireBase64("acquireRequest", acquireRequest.encode())
+
         return try {
-            val response = HttpClient(context).post(
+            val response = HttpClient().post(
                 GooglePlayApi.URL_EES_ACQUIRE,
                 headers = HeaderProvider.getDefaultHeaders(authData, deviceInfo),
-                params = mapOf("theme" to acquireRequest.theme.toString()),
+                params = mapOf("theme" to (acquireRequest.theme ?: 2).toString()),
                 payload = acquireRequest,
-                ResponseWrapper.ADAPTER
+                GoogleApiResponse.ADAPTER
             )
+            response.payload?.acquireResponse?.let {
+                dumpAcquireBase64("acquireResponse", it.encode())
+            }
             AcquireResult.parseFrom(params, acquireRequest, response.payload?.acquireResponse)
         } catch (e: Exception) {
+            Log.e("IAPCore", "acquireRequest failed: ${e.message}", e)
             throw RuntimeException("Network request failed. message=${e.message}")
         }
     }
@@ -265,11 +339,11 @@ class IAPCore(
         )
 
         return try {
-            val response = HttpClient(context).post(
+            val response = HttpClient().post(
                 GooglePlayApi.URL_CONSUME_PURCHASE,
                 headers = HeaderProvider.getDefaultHeaders(authData, deviceInfo),
                 form = request,
-                adapter = ResponseWrapper.ADAPTER
+                adapter = GoogleApiResponse.ADAPTER
             )
             ConsumePurchaseResult.parseFrom(response.payload?.consumePurchaseResponse)
         } catch (e: Exception) {
@@ -286,11 +360,11 @@ class IAPCore(
         }.build()
 
         return try {
-            val response = HttpClient(context).post(
+            val response = HttpClient().post(
                 GooglePlayApi.URL_ACKNOWLEDGE_PURCHASE,
                 headers = HeaderProvider.getDefaultHeaders(authData, deviceInfo),
                 payload = acknowledgePurchaseRequest,
-                adapter = ResponseWrapper.ADAPTER
+                adapter = GoogleApiResponse.ADAPTER
             )
             AcknowledgePurchaseResult.parseFrom(response.payload?.acknowledgePurchaseResponse)
         } catch (e: Exception) {
@@ -314,11 +388,11 @@ class IAPCore(
         }
 
         return try {
-            val response = HttpClient(context).get(
+            val response = HttpClient().get(
                 GooglePlayApi.URL_GET_PURCHASE_HISTORY,
                 HeaderProvider.getDefaultHeaders(authData, deviceInfo),
                 reqParams,
-                ResponseWrapper.ADAPTER
+                GoogleApiResponse.ADAPTER
             )
             GetPurchaseHistoryResult.parseFrom(response.payload?.purchaseHistoryResponse)
         } catch (e: IOException) {

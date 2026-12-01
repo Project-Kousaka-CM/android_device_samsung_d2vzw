@@ -16,6 +16,7 @@ import android.os.*
 import android.os.Build.VERSION.SDK_INT
 import android.util.Log
 import androidx.annotation.GuardedBy
+import androidx.core.content.IntentCompat
 import androidx.core.content.getSystemService
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
@@ -64,10 +65,11 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
     private var lastCellLocation: Location? = null
     private var lastLocation: Location? = null
 
-    private val gpsLocationListener by lazy { LocationListenerCompat { onNewGpsLocation(it) } }
+    private val passiveLocationListener by lazy { LocationListenerCompat { onNewPassiveLocation(it) } }
 
     @GuardedBy("gpsLocationBuffer")
     private val gpsLocationBuffer = LinkedList<Location>()
+    private var passiveListenerActive = false
 
     private var currentLocalMovingWifi: WifiDetails? = null
     private var lastLocalMovingWifiLocationCandidate: Location? = null
@@ -88,15 +90,31 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
                 putExtra(EXTRA_CONFIGURATION, CONFIGURATION_FIELD_ONLINE_SOURCE)
             })
         }
+    }
+
+    private fun updatePassiveGpsListenerRegistration() {
         try {
             getSystemService<LocationManager>()?.let { locationManager ->
-                LocationManagerCompat.requestLocationUpdates(
-                    locationManager,
-                    LocationManager.GPS_PROVIDER,
-                    LocationRequestCompat.Builder(LocationRequestCompat.PASSIVE_INTERVAL).setMinUpdateIntervalMillis(GPS_PASSIVE_INTERVAL).build(),
-                    gpsLocationListener,
-                    handlerThread.looper
-                )
+                if ((settings.cellLearning || settings.wifiLearning) && (highPowerIntervalMillis != Long.MAX_VALUE)) {
+                    if (!passiveListenerActive) {
+                        LocationManagerCompat.requestLocationUpdates(
+                            locationManager,
+                            LocationManager.PASSIVE_PROVIDER,
+                            LocationRequestCompat.Builder(LocationRequestCompat.PASSIVE_INTERVAL)
+                                .setQuality(LocationRequestCompat.QUALITY_LOW_POWER)
+                                .setMinUpdateIntervalMillis(GPS_PASSIVE_INTERVAL)
+                                .build(),
+                            passiveLocationListener,
+                            handlerThread.looper
+                        )
+                        passiveListenerActive = true
+                    }
+                } else {
+                    if (passiveListenerActive) {
+                        LocationManagerCompat.removeUpdates(locationManager, passiveLocationListener)
+                        passiveListenerActive = false
+                    }
+                }
             }
         } catch (e: SecurityException) {
             Log.d(TAG, "GPS location retriever not initialized due to lack of permission")
@@ -105,6 +123,7 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
         }
     }
 
+    @Suppress("DEPRECATION")
     @SuppressLint("WrongConstant")
     private fun scan(lowPower: Boolean) {
         if (!lowPower) lastHighPowerScanRealtime = SystemClock.elapsedRealtime()
@@ -129,8 +148,8 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
             } else if (settings.wifiMoving) {
                 // No need to scan if only moving wifi enabled, instead simulate scan based on current connection info
                 val connectionInfo = getSystemService<WifiManager>()?.connectionInfo
-                if (SDK_INT >= 31 && connectionInfo != null) {
-                    onWifiDetailsAvailable(listOf(connectionInfo.toWifiDetails()))
+                if (SDK_INT >= 31 && connectionInfo != null && connectionInfo.toWifiDetails() != null) {
+                    onWifiDetailsAvailable(listOfNotNull(connectionInfo.toWifiDetails()))
                 } else if (currentLocalMovingWifi != null && connectionInfo?.bssid == currentLocalMovingWifi.macAddress) {
                     onWifiDetailsAvailable(listOf(currentLocalMovingWifi.copy(timestamp = System.currentTimeMillis())))
                 } else {
@@ -181,12 +200,14 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
                 handler.postDelayed(highPowerScanRunnable, nextHighPowerRequestIn)
             }
         }
+
+        updatePassiveGpsListenerRegistration()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_NETWORK_LOCATION_SERVICE) {
             handler.post {
-                val pendingIntent = intent.getParcelableExtra<PendingIntent>(EXTRA_PENDING_INTENT) ?: return@post
+                val pendingIntent = IntentCompat.getParcelableExtra(intent, EXTRA_PENDING_INTENT, PendingIntent::class.java) ?: return@post
                 val enable = intent.getBooleanExtra(EXTRA_ENABLE, false)
                 if (enable) {
                     val intervalMillis = intent.getLongExtra(EXTRA_INTERVAL_MILLIS, -1L)
@@ -194,7 +215,7 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
                     var forceNow = intent.getBooleanExtra(EXTRA_FORCE_NOW, false)
                     val lowPower = intent.getBooleanExtra(EXTRA_LOW_POWER, true)
                     val bypass = intent.getBooleanExtra(EXTRA_BYPASS, false)
-                    val workSource = intent.getParcelableExtra(EXTRA_WORK_SOURCE) ?: WorkSource()
+                    val workSource = IntentCompat.getParcelableExtra(intent, EXTRA_WORK_SOURCE, WorkSource::class.java) ?: WorkSource()
                     synchronized(activeRequests) {
                         if (activeRequests.any { it.pendingIntent == pendingIntent }) {
                             forceNow = false
@@ -212,7 +233,7 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
             }
         } else if (intent?.action == ACTION_NETWORK_IMPORT_EXPORT) {
             handler.post {
-                val callback = intent.getParcelableExtra<Messenger>(EXTRA_MESSENGER)
+                val callback = IntentCompat.getParcelableExtra(intent, EXTRA_MESSENGER, Messenger::class.java)
                 val replyWhat = intent.getIntExtra(EXTRA_REPLY_WHAT, 0)
                 when (intent.getStringExtra(EXTRA_DIRECTION)) {
                     DIRECTION_EXPORT -> {
@@ -228,7 +249,7 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
                         })
                     }
                     DIRECTION_IMPORT -> {
-                        val uri = intent.getParcelableExtra<Uri>(EXTRA_URI)
+                        val uri = IntentCompat.getParcelableExtra(intent, EXTRA_URI, Uri::class.java)
                         val counter = uri?.let { database.importLearned(it) } ?: 0
                         callback?.send(Message.obtain().apply {
                             what = replyWhat
@@ -247,7 +268,7 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
     }
 
     override fun onDestroy() {
-        handlerThread.stop()
+        handlerThread.quitSafely()
         wifiDetailsSource?.disable()
         wifiDetailsSource = null
         cellDetailsSource?.disable()
@@ -539,8 +560,8 @@ class NetworkLocationService : LifecycleService(), WifiDetailsCallback, CellDeta
         }
     }
 
-    private fun onNewGpsLocation(location: Location) {
-        if (location.accuracy > GPS_PASSIVE_MIN_ACCURACY) return
+    private fun onNewPassiveLocation(location: Location) {
+        if (location.provider != LocationManager.GPS_PROVIDER || location.accuracy > GPS_PASSIVE_MIN_ACCURACY) return
         synchronized(gpsLocationBuffer) {
             if (gpsLocationBuffer.isNotEmpty() && gpsLocationBuffer.last.elapsedMillis < SystemClock.elapsedRealtime() - GPS_BUFFER_SIZE * GPS_PASSIVE_INTERVAL) {
                 gpsLocationBuffer.clear()
