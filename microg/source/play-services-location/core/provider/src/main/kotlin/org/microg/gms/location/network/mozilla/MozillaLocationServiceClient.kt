@@ -7,13 +7,11 @@ package org.microg.gms.location.network.mozilla
 
 import android.content.Context
 import android.location.Location
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import com.android.volley.Request.Method
 import com.android.volley.toolbox.JsonObjectRequest
 import com.android.volley.toolbox.Volley
-import org.microg.gms.location.provider.BuildConfig
 import org.microg.gms.location.network.precision
 import org.microg.gms.location.network.wifi.WifiDetails
 import org.microg.gms.location.network.wifi.isMoving
@@ -35,14 +33,17 @@ class MozillaLocationServiceClient(context: Context) {
     }
 
     suspend fun retrieveSingleCellLocation(cell: org.microg.gms.location.network.cell.CellDetails): Location = geoLocate(
-        GeolocateRequest(
-            considerIp = false,
-            cellTowers = listOf(cell.toCellTower()),
-            fallbacks = Fallback(
-                lacf = true,
-                ipf = false
+        if (cell.type == org.microg.gms.location.network.cell.CellDetails.Companion.Type.CDMA) {
+            // BeaconDB does not accept CDMA tower records; request only its
+            // documented coarse IP fallback instead of sending an invalid radio type.
+            GeolocateRequest(considerIp = true, fallbacks = Fallback(ipf = true))
+        } else {
+            GeolocateRequest(
+                considerIp = false,
+                cellTowers = listOf(cell.toCellTower()),
+                fallbacks = Fallback(lacf = true, ipf = false)
             )
-        )
+        }
     ).apply {
         precision = if (extras?.getString(LOCATION_EXTRA_FALLBACK) != null) CELL_FALLBACK_PRECISION else CELL_DEFAULT_PRECISION
     }
@@ -51,7 +52,7 @@ class MozillaLocationServiceClient(context: Context) {
         val response = rawGeoLocate(request)
         Log.d(TAG, "$request -> $response")
         if (response.location != null) {
-            return Location("mozilla").apply {
+            return Location("network").apply {
                 latitude = response.location.lat
                 longitude = response.location.lng
                 if (response.accuracy != null) accuracy = response.accuracy.toFloat()
@@ -65,9 +66,7 @@ class MozillaLocationServiceClient(context: Context) {
     }
 
     private suspend fun rawGeoLocate(request: GeolocateRequest): GeolocateResponse = suspendCoroutine { continuation ->
-        queue.add(JsonObjectRequest(Method.POST, Uri.parse(GEOLOCATE_URL).buildUpon().apply {
-            if (API_KEY != null) appendQueryParameter("key", API_KEY)
-        }.build().toString(), request.toJson(), {
+        queue.add(JsonObjectRequest(Method.POST, GEOLOCATE_URL, request.toJson(), {
             continuation.resume(it.toGeolocateResponse())
         }, {
             continuation.resumeWithException(it)
@@ -75,13 +74,11 @@ class MozillaLocationServiceClient(context: Context) {
     }
 
     companion object {
-        private const val TAG = "MozillaLocation"
-        private const val GEOLOCATE_URL = "https://location.services.mozilla.com/v1/geolocate"
+        private const val TAG = "BeaconDbLocation"
+        private const val GEOLOCATE_URL = "https://api.beacondb.net/v1/geolocate"
         private const val WIFI_BASE_PRECISION_COUNT = 4.0
         private const val CELL_DEFAULT_PRECISION = 1.0
         private const val CELL_FALLBACK_PRECISION = 0.5
-        @JvmField
-        val API_KEY: String? = BuildConfig.ICHNAEA_KEY.takeIf { it.isNotBlank() }
         const val LOCATION_EXTRA_FALLBACK = "fallback"
     }
 
