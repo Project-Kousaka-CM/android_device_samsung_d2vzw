@@ -13,7 +13,7 @@ case "$VERSION" in
     BUILD_TOOLS=35.0.0
     BUILD_TASK=':play-services-core:assembleVtmDefaultRelease'
     LINT_TASK=':play-services-core:lintVtmDefaultRelease'
-    APK_RELATIVE='play-services-core/build/outputs/apk/vtmDefault/release/com.google.android.gms-252432037.apk'
+    APK_RELATIVE=''
     ;;
   0.3.3)
     SOURCE_DIR="$GMSCORE_DIR/fallback-0.3.3/source"
