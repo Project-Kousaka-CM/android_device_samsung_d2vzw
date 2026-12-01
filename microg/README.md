@@ -6,8 +6,12 @@ bootloader, radio, or provisioning files are part of this integration.
 
 ## Selected GmsCore revision
 
-The selected source is upstream **v0.3.18.252432**, pinned to commit
-`f686900c68aa84d1605b52304f6615f3593c6f50` in `source/UPSTREAM_REVISION`.
+The selected source is the Project Kousaka fork at
+[`Project-Kousaka-CM/GmsCore`](https://github.com/Project-Kousaka-CM/GmsCore),
+branch `kousaka-ics`, based on upstream **v0.3.18.252432** at commit
+`f686900c68aa84d1605b52304f6615f3593c6f50`. The Android local manifest pins
+the fork revision; `external/GmsCore/UPSTREAM_REVISION` records its upstream
+base.
 This revision was selected after building it with Android SDK platform 35,
 build-tools 35.0.0, and JDK 17. The packaged APK declares minSdk 14 / targetSdk
 29 and uses DEX 035. The source explicitly overrides dependency manifest floors
@@ -17,7 +21,7 @@ account, GServices, GCM, and location paths.
 The first device run exposed an OkHttp 5.3.2 startup crash on API 15. Its
 Android platform registry now falls back to OkHttp's common socket/TLS platform
 below API 21. The adapter patch is pinned under
-`source/compat/okhttp-android-ics/` and selected through the local Maven
+`external/GmsCore/compat/okhttp-android-ics/` and selected through the local Maven
 repository in the GmsCore source tree. The API-21-only Nearby Exposure
 Notification boot cleanup is also skipped on ICS to avoid its unsupported
 database call.
@@ -32,7 +36,10 @@ lint pass. The API 15 OkHttp crash was reproduced from handset logs and the
 compatibility rebuild includes its fallback. On-device verification confirmed
 microG Settings opens, and after Android's master Location switch was enabled,
 the CM9 network provider successfully reported a coarse BeaconDB/IP fallback
-fix. Google account login remains unverified.
+fix. The `/o/android/auth` browser sign-in completed 2FA, added the account to
+Android's account list, and left microG account-management pages authenticated.
+Those secondary account pages still have ICS WebView rendering and interaction
+problems.
 
 CM9's `LocationManagerService` binds the legacy
 `com.google.android.location.NetworkLocationProvider` action and the ICS
@@ -46,8 +53,8 @@ invalidating Wi-Fi requests; CDMA-only requests use the documented coarse IP
 fallback. Accurate CDMA-only positioning needs a CDMA-capable database with
 coverage for the handset's SID/NID/BID.
 
-Kousaka compatibility changes are kept in separate commits and documented in
-`PATCHES.md`:
+Kousaka GmsCore compatibility changes are kept as separate commits in the
+fork's `kousaka-ics` branch. A device-tree summary is in `PATCHES.md`:
 
 * Load Conscrypt and VTM Maps JNI with `Build.CPU_ABI` on API 14, using
   `ApplicationInfo.primaryCpuAbi` only on API 21 and later.
@@ -65,8 +72,9 @@ The prior 0.3.0 snapshot is preserved in `fallback-0.3.0/source`; 0.2.29,
 
 ## Building GmsCore
 
-For the selected 0.3.18 source, install Android SDK platform 35 and build-tools
-35.0.0, and use JDK 17:
+For the selected 0.3.18 source, sync `external/GmsCore` through the local
+manifest, install Android SDK platform 35 and build-tools 35.0.0, and use JDK
+17:
 
 ```sh
 ANDROID_SDK_ROOT=/path/to/android-sdk \

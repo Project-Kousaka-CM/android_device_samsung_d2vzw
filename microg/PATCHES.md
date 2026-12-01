@@ -1,12 +1,14 @@
 # Kousaka GmsCore patches
 
-The primary snapshot is upstream GmsCore v0.3.18.252432 (commit
-`f686900c68aa84d1605b52304f6615f3593c6f50`). It is rebuilt from the pinned
-source by `scripts/build-microg-gmscore.sh 0.3.18`; the Android build signs the
+The ROM uses the Project Kousaka GmsCore fork at `external/GmsCore`, based on
+upstream v0.3.18.252432 (commit
+`f686900c68aa84d1605b52304f6615f3593c6f50`). The local manifest pins the fork
+revision, whose Kousaka changes are preserved as separate commits. It is
+rebuilt by `scripts/build-microg-gmscore.sh 0.3.18`; the Android build signs the
 APK with the ROM platform key. The previous 0.3.3 API-14-compatible snapshot is
 preserved under `microg/fallback-0.3.3/` and remains buildable.
 
-Kousaka modifications in the device-tree history:
+The fork's Android 4.0 compatibility changes include:
 
 - `microg: guard GmsCore ABI lookups on ICS`: use `Build.CPU_ABI` for
   Conscrypt and VTM Maps JNI loading before Android 5.0, when

@@ -3,10 +3,11 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GMSCORE_DIR="$ROOT_DIR/microg"
+ANDROID_TOP="$(cd "$ROOT_DIR/../../.." && pwd)"
 VERSION="${1:-0.3.18}"
 case "$VERSION" in
   0.3.18)
-    SOURCE_DIR="$GMSCORE_DIR/source"
+    SOURCE_DIR="${GMSCORE_SOURCE_DIR:-$ANDROID_TOP/external/GmsCore}"
     TAG="v0.3.18.252432"
     JAVA_MAJOR=17
     SDK_PLATFORM=35
@@ -74,6 +75,14 @@ SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 
 if [[ -z "$SDK_DIR" || ! -d "$SDK_DIR" ]]; then
   echo 'Set ANDROID_SDK_ROOT to an Android SDK installation.' >&2
+  exit 1
+fi
+if [[ ! -f "$SOURCE_DIR/settings.gradle" ]]; then
+  echo "Missing GmsCore source tree at $SOURCE_DIR." >&2
+  exit 1
+fi
+if [[ "$VERSION" == 0.3.18 && ! -f "$SOURCE_DIR/UPSTREAM_REVISION" ]]; then
+  echo "Missing pinned GmsCore fork source at $SOURCE_DIR. Sync external/GmsCore or set GMSCORE_SOURCE_DIR." >&2
   exit 1
 fi
 if [[ ! -d "$SDK_DIR/platforms/android-$SDK_PLATFORM" || ! -d "$SDK_DIR/build-tools/$BUILD_TOOLS" ]]; then
