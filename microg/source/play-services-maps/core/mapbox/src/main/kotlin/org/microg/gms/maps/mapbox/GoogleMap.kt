@@ -152,6 +152,33 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
                 if (rules[RelativeLayout.ALIGN_PARENT_END] == RelativeLayout.TRUE) gravity = gravity or Gravity.END
                 map?.uiSettings?.logoGravity = gravity
             }
+
+            override fun setMargins(left: Int, top: Int, right: Int, bottom: Int) {
+                super.setMargins(left, top, right, bottom)
+                map?.uiSettings?.setLogoMargins(left, top, right, bottom)
+            }
+        }
+        val fakeCompass = View(mapContext)
+        fakeCompass.tag = "GoogleMapCompass"
+        fakeCompass.layoutParams = object : RelativeLayout.LayoutParams(0, 0) {
+            @SuppressLint("RtlHardcoded")
+            override fun addRule(verb: Int, subject: Int) {
+                super.addRule(verb, subject)
+                val rules = this.rules
+                var gravity = 0
+                if (rules[RelativeLayout.ALIGN_PARENT_BOTTOM] == RelativeLayout.TRUE) gravity = gravity or Gravity.BOTTOM
+                if (rules[RelativeLayout.ALIGN_PARENT_TOP] == RelativeLayout.TRUE) gravity = gravity or Gravity.TOP
+                if (rules[RelativeLayout.ALIGN_PARENT_LEFT] == RelativeLayout.TRUE) gravity = gravity or Gravity.LEFT
+                if (rules[RelativeLayout.ALIGN_PARENT_RIGHT] == RelativeLayout.TRUE) gravity = gravity or Gravity.RIGHT
+                if (rules[RelativeLayout.ALIGN_PARENT_START] == RelativeLayout.TRUE) gravity = gravity or Gravity.START
+                if (rules[RelativeLayout.ALIGN_PARENT_END] == RelativeLayout.TRUE) gravity = gravity or Gravity.END
+                map?.uiSettings?.compassGravity = gravity
+            }
+
+            override fun setMargins(left: Int, top: Int, right: Int, bottom: Int) {
+                super.setMargins(left, top, right, bottom)
+                map?.uiSettings?.setCompassMargins(left, top, right, bottom)
+            }
         }
         this.view = object : FrameLayout(mapContext) {
             @Keep
@@ -165,6 +192,14 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
                     return try {
                         @Suppress("UNCHECKED_CAST")
                         fakeWatermark as T
+                    } catch (e: ClassCastException) {
+                        null
+                    }
+                }
+                if ("GoogleMapCompass" == tag) {
+                    return try {
+                        @Suppress("UNCHECKED_CAST")
+                        fakeCompass as T
                     } catch (e: ClassCastException) {
                         null
                     }
@@ -243,6 +278,7 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
     override fun setMapStyle(options: MapStyleOptions?): Boolean {
         Log.d(TAG, "setMapStyle options: " + options?.getJson())
         mapStyle = options
+        applyMapStyle()
         return true
     }
 
@@ -527,12 +563,7 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
         if (callback != null) {
             synchronized(mapLock) {
                 if (loaded) {
-                    Log.d(TAG, "Invoking callback instantly, as map is loaded")
-                    try {
-                        callback.onMapLoaded()
-                    } catch (e: Exception) {
-                        Log.w(TAG, e)
-                    }
+                    callback.scheduleExecute()
                 } else {
                     Log.d(TAG, "Delay callback invocation, as map is not yet loaded")
                     loadedCallback = callback
@@ -768,10 +799,7 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
 
                 synchronized(mapLock) {
                     loaded = true
-                    if (loadedCallback != null) {
-                        Log.d(TAG, "Invoking callback delayed, as map is loaded")
-                        loadedCallback?.onMapLoaded()
-                    }
+                    loadedCallback?.scheduleExecute()
                 }
 
                 isMyLocationEnabled = locationEnabled
@@ -854,7 +882,29 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
         tryRunUserInitializedCallbacks("getMapAsync")
     }
 
+    /**
+     * Per docs, `onMapLoaded` shall only be called when the map has finished loading,
+     * and some apps like Signal location sharing rely on this to behave accordingly.
+     * However, MapLibre does not provide proper `onMapLoaded` callbacks.
+     *
+     * Workaround: schedule map loaded callback for a certain time in the future.
+     */
+    private fun IOnMapLoadedCallback.scheduleExecute() {
+        Log.d(TAG, "Scheduling executing of OnMapLoadedCallback in ${ON_MAP_LOADED_CALLBACK_DELAY}ms, as map is now initialized.")
+        Handler(Looper.getMainLooper()).postDelayed({
+            Log.d(TAG, "Executing scheduled onMapLoaded callback")
+
+            try {
+                this.onMapLoaded()
+            } catch (e: Exception) {
+                Log.w(TAG, e)
+            }
+
+        }, ON_MAP_LOADED_CALLBACK_DELAY)
+    }
+
     private var isInvokingInitializedCallbacks = AtomicBoolean(false)
+
     fun tryRunUserInitializedCallbacks(tag: String = "") {
 
         synchronized(mapLock) {
@@ -862,15 +912,16 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
         }
 
         val runCallbacks = {
-            synchronized(mapLock) {
-                userOnInitializedCallbackList.forEach {
-                    try {
-                        it.onMapReady(this)
-                    } catch (e: Exception) {
-                        Log.w(TAG, e)
-                    }
-                }.also {
-                    userOnInitializedCallbackList.clear()
+            val callbacks = synchronized(mapLock) {
+                ArrayList(userOnInitializedCallbackList)
+                    .also { userOnInitializedCallbackList.clear() }
+            }
+
+            callbacks.forEach {
+                try {
+                    it.onMapReady(this)
+                } catch (e: Exception) {
+                    Log.w(TAG, e)
                 }
             }
         }
@@ -909,6 +960,7 @@ class GoogleMapImpl(context: Context, var options: GoogleMapOptions) : AbstractG
             }
 
     companion object {
-        private val TAG = "GmsMap"
+        private const val TAG = "GmsMap"
+        private const val ON_MAP_LOADED_CALLBACK_DELAY = 500L
     }
 }

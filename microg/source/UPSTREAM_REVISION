@@ -1,4 +1,4 @@
 Project: https://github.com/microg/GmsCore.git
-Tag: v0.3.0.233515
-Commit: 891503f9933a1d1b8ccc15557025f0414950e011
-Verified against the upstream tag history on 2026-11-30.
+Tag: v0.3.3.240913
+Commit: 52a08bad9da51915c196a8d56a451dfc07824695
+API 14 compatibility and Kousaka integration patches are documented in ../PATCHES.md and the device-tree commit history.

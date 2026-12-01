@@ -16,6 +16,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.database.Cursor
 import android.os.*
 import android.os.Build.VERSION.SDK_INT
 import android.provider.ContactsContract
@@ -25,6 +26,7 @@ import android.telephony.SmsMessage
 import android.text.TextUtils
 import android.util.Base64
 import android.util.Log
+import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -53,7 +55,7 @@ private const val EXTRA_REQUEST_ID = "requestId"
 private const val TIMEOUT = 1000 * 60 * 5 // 5 minutes
 private const val MESSAGE_MAX_LEN = 140
 
-class SmsRetrieverCore(private val context: Context, private val lifecycle: Lifecycle) : LifecycleOwner, DefaultLifecycleObserver {
+class SmsRetrieverCore(private val context: Context, override val lifecycle: Lifecycle) : LifecycleOwner, DefaultLifecycleObserver {
     private val requests: HashMap<Int, SmsRetrieverRequest> = hashMapOf()
     private val requestIdCounter = AtomicInteger(0)
     private lateinit var timeoutBroadcastReceiver: BroadcastReceiver
@@ -65,8 +67,6 @@ class SmsRetrieverCore(private val context: Context, private val lifecycle: Life
     init {
         lifecycle.addObserver(this)
     }
-
-    override fun getLifecycle(): Lifecycle = lifecycle
 
     @TargetApi(19)
     private fun configureBroadcastListenersIfNeeded() {
@@ -162,7 +162,7 @@ class SmsRetrieverCore(private val context: Context, private val lifecycle: Life
     private fun getTimeoutPendingIntent(context: Context, packageName: String): PendingIntent {
         val intent = Intent(ACTION_SMS_RETRIEVE_TIMEOUT)
         intent.setPackage(packageName)
-        return PendingIntent.getBroadcast(context, ++requestCode, intent, PendingIntent.FLAG_IMMUTABLE)
+        return PendingIntentCompat.getBroadcast(context, ++requestCode, intent, 0, false)!!
     }
 
     private fun tryHandleIncomingMessageAsRetrieverMessage(message: SmsMessage): Boolean {
@@ -297,19 +297,20 @@ class SmsRetrieverCore(private val context: Context, private val lifecycle: Life
         }
 
         val normalizePhoneNumber = normalizePhoneNumber(phoneNumber)
-        val cursor = context.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER), null, null, null) ?: return false
+        var cursor: Cursor? = null
         try {
+            cursor = context.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER), null, null, null) ?: return false
             while (cursor.moveToNext()) {
                 val addressIndex = cursor.getColumnIndex(Phone.NUMBER)
                 val contactPhoneNumber = normalizePhoneNumber(cursor.getString(addressIndex))
-                if (normalizePhoneNumber == contactPhoneNumber) {
+                if (!TextUtils.isEmpty(normalizePhoneNumber) && !TextUtils.isEmpty(contactPhoneNumber) && normalizePhoneNumber == contactPhoneNumber) {
                     return true
                 }
             }
         } catch (e: Exception) {
             Log.w(TAG, e)
         } finally {
-            cursor.close()
+            cursor?.close()
         }
         return false
     }

@@ -15,7 +15,7 @@
   ~ limitations under the License.
   --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="gms_app_name">microG услуге</string>
-    <string name="gms_settings_name">Подешавања microG</string>
+    <string name="gms_settings_name">microG подешавања</string>
     <string name="just_a_sec">Само тренутак…</string>
     <string name="google_account_label">Google</string>
     <string name="ask_permission_tos">Ако наставите, дозволићете овој апликацији и Google-у да користе ваше податке у складу са њиховим условима коришћења и политикама приватности.</string>
@@ -97,7 +97,7 @@
     <string name="pref_gcm_apps_title">Апликације које користе размену порука у облаку</string>
     <string name="pref_gcm_apps_summary">Листа апликација које су тренутно регистроване за размену порука у облаку.</string>
     <string name="pref_about_title">О microG услугама</string>
-    <string name="pref_about_summary">Информације о издању и коришћеним збиркама</string>
+    <string name="pref_about_summary">Информације о издању и коришћеним библиотекама</string>
     <string name="gcm_app_error_unregistering">Грешка при опозивању регистрације</string>
     <string name="gcm_app_not_installed_anymore">Апликација више није инсталирана</string>
     <string name="gcm_unregister_app">Опозови регистрацију</string>
@@ -155,7 +155,7 @@
     <string name="prefcat_test">Тест</string>
     <string name="gcm_network_state_connected">Повезано <xliff:g example="2 hours ago"> %1$s</xliff:g></string>
     <string name="pref_more_settings">Више</string>
-    <string name="pref_auth_include_android_id_summary">Када је онемогућено, захтеви за аутентификацију неће бити повезани са регистрацијом уређаја, што омогућава неовлашћеним уређајима да се пријаве, али може имати непредвиђене последице.</string>
+    <string name="pref_auth_include_android_id_summary">Када је онемогућено, захтеви за аутентификацију неће бити повезани са регистрацијом уређаја, што ће можда омогућити неовлашћеним уређајима да се пријаве, али може имати непредвиђене последице.</string>
     <string name="signin_picker_subtitle">настави на <xliff:g example="F-Droid"> %1$s</xliff:g></string>
     <string name="pref_safetynet_test_integrity_cts_passed">Интегритет и CTS су прошли</string>
     <string name="pref_safetynet_recent_uses">Недавне употребе</string>
@@ -177,7 +177,7 @@
     <string name="pref_device_registration_android_id">Android ID</string>
     <string name="gcm_network_state_disconnected">Прекинута веза</string>
     <string name="signin_picker_add_account_label">Додај други налог</string>
-    <string name="pref_device_registration_select_profile_title">Изаберите профил</string>
+    <string name="pref_device_registration_select_profile_title">Избор профила</string>
     <string name="auth_connecting">Ваш уређај успоставља везу са Google серверима да бисте се пријавили.
 \n
 \nОво може да потраје неколико секунди.</string>
@@ -204,7 +204,7 @@
     <string name="pref_test_summary_running">Ради…</string>
     <string name="pref_safetynet_recent_cat_basic">Основни подаци</string>
     <string name="gms_settings_summary">Подесите microG услуге.</string>
-    <string name="pref_add_account_summary">Додајте Google налог</string>
+    <string name="pref_add_account_summary">Додај Google налог</string>
     <string name="profile_name_system">Системски: %s</string>
     <string name="pref_safetynet_recent_cat_response">Подаци одговора</string>
     <string name="pref_push_app_allow_register_summary">Дозволите апликацији да се региструје за push-обавештења.</string>
@@ -216,4 +216,48 @@
     <string name="pref_device_registration_device_profile_category">Профил уређаја</string>
     <string name="prefcat_push_networks_title">Мреже за коришћење за push-обавештења</string>
     <string name="pref_safetynet_recent_eval_type">Тип провере</string>
+    <string name="pref_vending_summary_licensing_on">Лиценцирање укључено</string>
+    <string name="pref_vending_licensing_enable_switch">Одговори на захтеве за верификацију лиценце</string>
+    <string name="pref_vending_license_enable_summary">Неке апликације захтевају верификацију да сте их купили на Google Play-у. Када апликација то затражи, microG може да преузме доказ о куповини с Google-а. Ако је онемогућено или ако Google налог није додат, захтеви за верификацију лиценце се игноришу.</string>
+    <string name="pref_vending_summary_licensing_off">Лиценцирање искључено</string>
+    <string name="service_name_vending">Play Store услуге</string>
+    <string name="perm_car_info_description">Приступите информацијама о вашем аутомобилу</string>
+    <string name="perm_car_fuel_label">Ниво горива у аутомобилу</string>
+    <string name="perm_car_fuel_description">Приступите информацијама о нивоу горива у вашем аутомобилу</string>
+    <string name="perm_car_mileage_label">Километража аутомобила</string>
+    <string name="perm_car_vendor_extension_label">Канал добављача аутомобила</string>
+    <string name="perm_car_speed_label">Брзина аутомобила</string>
+    <string name="perm_car_info_label">Информације о аутомобилу</string>
+    <string name="perm_car_mileage_description">Приступите информацијама о километражи вашег аутомобила</string>
+    <string name="perm_car_vendor_extension_description">Приступите каналу добављача вашег аутомобила да бисте разменили информације специфичне за аутомобил</string>
+    <string name="pref_auth_strip_device_name_summary">Када је омогућено, захтеви за аутентификацију неће укључивати име уређаја, што може омогућити неовлашћеним уређајима да се пријаве, али може имати непредвиђене последице.</string>
+    <string name="perm_car_speed_description">Приступите брзини вашег аутомобила</string>
+    <string name="pref_auth_strip_device_name_title">Уклони име уређаја за аутентификацију</string>
+    <string name="feedback_disabled">Повратна информација тренутно није могућа</string>
+    <string name="backup_disabled">Прављење резервне копије тренутно није могуће</string>
+    <string name="pref_accounts_title">Google налози</string>
+    <string name="pref_accounts_summary">Додајте или управљајте Google налозима</string>
+    <string name="prefcat_accounts_settings_title">Подешавања</string>
+    <string name="prefcat_accounts_current_accounts_title">Налози</string>
+    <string name="pref_vending_licensing_category">Google Play лиценцирање</string>
+    <string name="pref_vending_billing_note_experimental">Ова функција је експериментална и може довести до губитка новца. Упозорени сте.</string>
+    <string name="pref_vending_billing_category">Google Play наплата</string>
+    <string name="pref_vending_billing_note_licensing">Неке апликације могу захтевати да омогућите и верификацију лиценце да бисте верификовали своје куповине.</string>
+    <string name="pref_vending_billing_enable_summary">Једном када је омогућено, неке апликације могу да доврше куповине или да започну претплате преко Google Play услуге наплате.</string>
+    <string name="pref_vending_billing_enable_switch">Обрађуј захтеве за наплату</string>
+    <string name="credentials_assisted_cancel">Откажи</string>
+    <string name="credentials_assisted_continue">Настави</string>
+    <string name="credentials_assisted_confirmation_header">Пријављивање</string>
+    <string name="credentials_assisted_sign_back_title">Поновна пријава на %1$s помоћу Google налога</string>
+    <string name="credentials_assisted_signin_consent_header">Пријављивање као %1$s</string>
+    <string name="credentials_assisted_signin_description">Можете управљати пријављивањем помоћу Google налога у вашим Google налозима.</string>
+    <string name="credentials_assisted_choose_account_subtitle">за наставак на %1$s</string>
+    <string name="credentials_assisted_signin_button_text_long">Пријава помоћу Google налога</string>
+    <string name="credentials_assisted_continue_as_user_button_label">Настави као %1$s</string>
+    <string name="credentials_assisted_choose_account_label">Изабери налог</string>
+    <string name="credentials_assisted_signin_consent">Ако наставите, Google ће делити ваше име, имејл адресу и слику профила са %1$s. Погледајте политику приватности и услове коришћења услуге %1$s.</string>
+    <string name="auth_package_override_request_title">Омогући <b><xliff:g example="F-Droid">%1$s</xliff:g></b> привилеговани приступ за <xliff:g example="account@example.com">%2$s</xliff:g>\?</string>
+    <string name="auth_package_override_request_message"><b><xliff:g example="F-Droid">%1$s</xliff:g></b> жели да приступе вашем налогу као да је <b><xliff:g example="F-Droid">%2$s</xliff:g> од <xliff:g example="F-Droid Inc.">%3$s</xliff:g></b>. Ово би му могло дати привилеговани приступ вашем налогу.</string>
+    <string name="pref_vending_licensing_purchase_free_apps_summary">Бесплатне апликације могу да провере да ли су преузете са Google Play-а. Аутоматски додајте бесплатне апликације у библиотеку налога да бисте увек прошли проверу за све бесплатне апликације које су вам тренутно доступне.</string>
+    <string name="pref_vending_licensing_purchase_free_apps_switch">Аутоматски додај бесплатне апликације у библиотеку</string>
 </resources>

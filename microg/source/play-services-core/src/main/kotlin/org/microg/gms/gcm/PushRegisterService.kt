@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.*
 import android.util.Log
+import androidx.core.app.PendingIntentCompat
 import androidx.legacy.content.WakefulBroadcastReceiver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -205,8 +206,7 @@ class PushRegisterService : LifecycleService() {
     }
 }
 
-internal class PushRegisterHandler(private val context: Context, private val database: GcmDatabase, private val lifecycle: Lifecycle) : Handler(), LifecycleOwner {
-    override fun getLifecycle(): Lifecycle = lifecycle
+internal class PushRegisterHandler(private val context: Context, private val database: GcmDatabase, override val lifecycle: Lifecycle) : Handler(), LifecycleOwner {
 
     private var callingUid = 0
     override fun sendMessageAtTime(msg: Message, uptimeMillis: Long): Boolean {
@@ -262,7 +262,7 @@ internal class PushRegisterHandler(private val context: Context, private val dat
         private get() {
             val intent = Intent()
             intent.setPackage("com.google.example.invalidpackage")
-            return PendingIntent.getBroadcast(context, 0, intent, 0)
+            return PendingIntentCompat.getBroadcast(context, 0, intent, 0, false)!!
         }
 
     override fun handleMessage(msg: Message) {
@@ -352,7 +352,7 @@ internal class PushRegisterHandler(private val context: Context, private val dat
 class PushRegisterReceiver : WakefulBroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val intent2 = Intent(context, PushRegisterService::class.java)
-        if (intent.extras!!["delete"] != null) {
+        if (intent.extras!!.get("delete") != null) {
             intent2.action = ACTION_C2DM_UNREGISTER
         } else {
             intent2.action = ACTION_C2DM_REGISTER
