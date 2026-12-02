@@ -6,8 +6,13 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_SRC_FILES := store/KousakaStore.apk
 LOCAL_MODULE_CLASS := APPS
 LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
-LOCAL_CERTIFICATE := PRESIGNED
-include $(BUILD_PREBUILT)
+# CM9's prebuilt APK rule always re-runs zipalign, stripping v2/v3 signatures.
+# This APK was aligned before signing. Retain its bytes and OTA certificate metadata.
+include $(BUILD_SYSTEM)/base_rules.mk
+PACKAGES.$(LOCAL_MODULE).CERTIFICATE := PRESIGNED
+PACKAGES += $(LOCAL_MODULE)
+$(LOCAL_BUILT_MODULE): $(LOCAL_PATH)/$(LOCAL_SRC_FILES) | $(ACP)
+	$(copy-file-to-target)
 
 include $(CLEAR_VARS)
 LOCAL_MODULE := GmsCore
