@@ -23,6 +23,7 @@ PRODUCT_PACKAGES += \
     GmsCore \
     MicroGCompanion \
     KousakaStore \
+    libconscrypt_gmscore_jni \
     GsfProxy \
     KousakaNetworkLocation \
     com.android.location.provider \
