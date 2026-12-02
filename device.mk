@@ -21,6 +21,7 @@ $(call inherit-product-if-exists, vendor/samsung/d2vzw/d2vzw-vendor.mk)
 # replacement. Its source and pinned build instructions live under microg/.
 PRODUCT_PACKAGES += \
     GmsCore \
+    MicroGCompanion \
     GsfProxy \
     KousakaNetworkLocation \
     com.android.location.provider \
