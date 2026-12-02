@@ -1,37 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPANION_DIR="$ROOT_DIR/microg/companion"
-UPSTREAM_COMMIT="133090a90ca4db236d292890f0506ceddf9f2fd3"
-SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-
-if [[ -z "$SDK_DIR" || ! -d "$SDK_DIR/platforms/android-30" || \
-      ! -d "$SDK_DIR/build-tools/30.0.3" ]]; then
-  echo 'Set ANDROID_SDK_ROOT to an SDK with platform 30 and build-tools 30.0.3.' >&2
+device_dir="$(cd "$(dirname "$0")/.." && pwd)"
+source_dir="${GMSCORE_SOURCE_DIR:-$device_dir/../../../external/GmsCore}"
+sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+: "${JAVA_HOME:?Set JAVA_HOME to JDK 17}"
+test -d "$sdk/platforms/android-35" && test -d "$sdk/build-tools/35.0.0" || {
+  echo 'Companion requires Android SDK platform 35 and build-tools 35.0.0.' >&2
   exit 1
+}
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+revision="$(git -C "$source_dir" rev-parse HEAD)"
+git clone --quiet --shared --no-checkout "$source_dir" "$work/source"
+cd "$work/source"
+git checkout --quiet --detach "$revision"
+# repo sync --no-tags omits the upstream tag used by Gradle for versioning.
+tag=v0.3.18.252432
+base=f686900c68aa84d1605b52304f6615f3593c6f50
+git merge-base --is-ancestor "$base" HEAD
+if ! git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+  git tag "$tag" "$base"
 fi
-if [[ -z "${JAVA_HOME:-}" || ! -x "$JAVA_HOME/bin/java" ]]; then
-  echo 'Set JAVA_HOME to a JDK 17 installation.' >&2
-  exit 1
-fi
-
-BUILD_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/kousaka-companion.XXXXXX")"
-if [[ "${COMPANION_KEEP_BUILD:-0}" == 1 ]]; then
-  trap 'echo "Preserved Companion build directory: $BUILD_ROOT"' EXIT
-else
-  trap 'rm -rf "$BUILD_ROOT"' EXIT
-fi
-
-git clone "$COMPANION_DIR/fakestore-v0.2.1.bundle" "$BUILD_ROOT/source"
-git -C "$BUILD_ROOT/source" checkout --detach "$UPSTREAM_COMMIT"
-printf 'sdk.dir=%s\n' "$SDK_DIR" > "$BUILD_ROOT/source/local.properties"
-export PATH="$JAVA_HOME/bin:$PATH"
-cd "$BUILD_ROOT/source"
-./gradlew :fake-store:assembleRelease --no-daemon --console=plain
-
-APK="$BUILD_ROOT/source/fake-store/build/outputs/apk/release/fake-store-release-unsigned.apk"
-test -s "$APK"
-install -m 0644 "$APK" "$COMPANION_DIR/prebuilt/Companion.apk"
-sha256sum "$COMPANION_DIR/prebuilt/Companion.apk"
-echo 'Companion.apk is ready; the Android build signs it with the ROM platform key.'
+export ANDROID_HOME="$sdk" PATH="$JAVA_HOME/bin:$PATH"
+./gradlew :vending-app:assembleDefaultRelease --max-workers="${BUILD_JOBS:-4}" --console=plain
+apk=(vending-app/build/outputs/apk/default/release/com.android.vending-*.apk)
+test "${#apk[@]}" -eq 1
+install -m 0644 "${apk[0]}" "$device_dir/microg/companion/prebuilt/Companion.apk"
+sha256sum "$device_dir/microg/companion/prebuilt/Companion.apk"
