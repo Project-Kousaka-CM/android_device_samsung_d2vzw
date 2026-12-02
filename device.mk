@@ -22,6 +22,7 @@ $(call inherit-product-if-exists, vendor/samsung/d2vzw/d2vzw-vendor.mk)
 PRODUCT_PACKAGES += \
     GmsCore \
     MicroGCompanion \
+    KousakaStore \
     GsfProxy \
     KousakaNetworkLocation \
     com.android.location.provider \
